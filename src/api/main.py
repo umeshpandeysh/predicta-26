@@ -13,6 +13,10 @@ Production-grade FastAPI REST API server exposing:
 """
 
 from typing import List, Union
+import json
+from pathlib import Path
+import subprocess
+from threading import BoundedSemaphore
 import os
 from fastapi import FastAPI, HTTPException, Request, status, Depends, Header
 from fastapi.exceptions import RequestValidationError
@@ -123,6 +127,39 @@ async def predict_single(record: TelemetryRecordInput):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Internal prediction error: {str(err)}"
         )
+
+
+_screening_workers = BoundedSemaphore(4)
+
+
+@app.post("/api/screening/lot", dependencies=[Depends(verify_api_auth)])
+def screen_early_lot(payload: dict):
+    """Use the same versioned scorer as the deployed Node endpoint."""
+    rows = payload.get("records")
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 1000:
+        raise HTTPException(status_code=400, detail="Supply 1 to 1000 components per upload")
+    try:
+        body = json.dumps(payload, allow_nan=False).encode()
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail="Non-finite measurement") from err
+    if len(body) > 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Lot payload exceeds 1 MB")
+    if not _screening_workers.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Lot screening is busy, retry shortly")
+    try:
+        result = subprocess.run(
+            ["node", str(Path(__file__).with_name("early_screening.js"))], input=body,
+            capture_output=True, timeout=10, check=False,
+        )
+        if result.returncode == 2:
+            raise HTTPException(status_code=400, detail=result.stderr.decode().strip())
+        if result.returncode != 0:
+            raise HTTPException(status_code=503, detail="Early screening service unavailable")
+        return json.loads(result.stdout)
+    except (OSError, subprocess.TimeoutExpired) as err:
+        raise HTTPException(status_code=503, detail="Early screening requires the Node runtime") from err
+    finally:
+        _screening_workers.release()
 
 
 @app.post("/api/predict/batch", dependencies=[Depends(verify_api_auth)])

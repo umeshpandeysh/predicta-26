@@ -17,6 +17,21 @@
 
 ---
 
+## Screen an early lot and check the forecasts
+
+In **Screening → CSV**, upload your early readings or select **Load Benchmark Lot 048**, then run batch screening. The paired example contains 100 synthetic dies measured at 0h and 24h. Download the predictions to retain their receipt, input values, operating limits, and forecast intervals. **Reveal benchmark outcomes** compares against the separate 168h file. For your own lot, upload a matching outcomes file after the decisions appear. The service accepts up to 1,000 dies per request. Each lot contributes its own reference population.
+
+| CSV workflow | Held-out population | Recorded result |
+|---|---:|---|
+| Paired trajectory | 800 dies in 8 lots | 23 already failed by 24h. Of the 777 eligible dies, 19 latent failures were flagged, 757 healthy dies passed and one healthy die was flagged. |
+| Single early ATE snapshot | 1,920 records in 3 lots | Of 704 composite positives, 677 were rejected, 24 were held for review and 3 passed. Of 1,216 negatives, 160 were rejected, 661 were held for review and 395 passed. |
+
+The early CSV models are separate from the version 4 manual qualification classifier. Snapshot screening uses the 16 measured ATE channels and a composite defect target. Its per-device export gives each measured feature's contribution to the log odds. Paired screening uses IDDQ and leakage in µA and propagation delay in ns. Its 168h mean absolute errors were 21.52 µA, 3.15 µA and 2.87 ns. Carrying the 24h measurement forward gave 26.27 µA, 3.63 µA and 4.12 ns, respectively. Empirical coverage of the nominal 90% intervals was 92.4%, 87.4% and 89.0%. All figures use the repository's framed synthetic data.
+
+The early CSV and outcomes CSV under `examples/screening/` show the column formats. The scoring API accepts `POST /api/screening/lot` with `mode` set to `trajectory` or `snapshot` and a `records` array. Both the Node endpoint and the FastAPI endpoint use the same Node scorer. Each snapshot also needs `burn_in_hour`, `component_id` and `lot_id`. Scoring rejects future checkpoints and label columns.
+
+Run `npm run test:screening` to reproduce the runtime counts. Run `npm run test:screening:browser` with Chrome installed or `BROWSER_PATH` set. To refit the early models, run `OMP_NUM_THREADS=1 PYTHONPATH=. python ml/training/train_early_screening.py`. Training, tuning, calibration and evaluation use separate lots. The v1 trajectories are archived. `python scripts/generate_synthetic_data.py` produces a new seeded v2 dataset with checkpoint failure labels in `data/synthetic/generated/`.
+
 ## Why PREDICTA?
 
 ### Problem Statement

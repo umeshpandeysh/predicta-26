@@ -60,7 +60,8 @@ class PredictaInferenceServiceJS {
     this.predictionStore = [];
     this.batchStore = [];
     this.startTime = Date.now();
-    this.analysisLimit = 1000;
+    this.analysisLimit = Number(process.env.PREDICTA_ANALYSIS_LIMIT || Number.MAX_SAFE_INTEGER);
+    if (!Number.isSafeInteger(this.analysisLimit) || this.analysisLimit < 1) throw new Error("Invalid PREDICTA_ANALYSIS_LIMIT");
     this.totalAnalysesPerformed = 0;
     this.loadModel();
     this.initSupabase();
@@ -1191,15 +1192,15 @@ class PredictaInferenceServiceJS {
     }
   }
 
-  predictSingle(record) {
+  predictSingle(record, deferCommit = false) {
     if (this.totalAnalysesPerformed >= this.analysisLimit) {
       throw new Error("Analysis Limit Reached — Maximum component analysis capacity has been reached. Please contact the administrator.");
     }
     if (record && typeof record === 'object') {
-      if (!record.test_id) record.test_id = `TEST-${Math.floor(1000 + Math.random() * 9000)}`;
+      if (!record.test_id) record = { ...record, test_id: `TEST-${require("crypto").randomUUID()}` };
     }
     const dataQualityGate = require('../ingestion/data_quality_gate');
-    const qualityRes = dataQualityGate.validateTelemetry(record);
+    const qualityRes = dataQualityGate.validateTelemetry(record, false);
     if (qualityRes.status === "DATA_QUALITY_REJECTED") {
       throw new Error(`DATA_QUALITY_REJECTED: ${qualityRes.rejection_reason}`);
     }
@@ -1433,6 +1434,14 @@ class PredictaInferenceServiceJS {
 
     response.event_history = [initialEvent];
 
+    response.input_telemetry = { raw: { ...validatedNum }, derived: { ...engineeredFeat } };
+    response.burn_in_hour = record.burn_in_hour ?? record.burn_in_duration ?? null;
+    if (!deferCommit) this.commitPrediction(response);
+    return response;
+  }
+
+  commitPrediction(response) {
+    require('../ingestion/data_quality_gate').remember(response.test_id);
     // Log to memory store
     const storedRecord = { ...response, created_at: new Date().toISOString() };
     this.predictionStore.unshift(storedRecord);
@@ -1463,13 +1472,6 @@ class PredictaInferenceServiceJS {
 
     this.totalAnalysesPerformed++;
     return response;
-  }
-
-  predictBatch(records) {
-    if (!Array.isArray(records)) {
-      throw new Error("Input payload for batch inference must be an array of records.");
-    }
-    return records.map(record => this.predictSingle(record));
   }
 
   async getAnalysisUsageAsync() {
@@ -1734,22 +1736,19 @@ class PredictaInferenceServiceJS {
       throw new Error("Batch request exceeds maximum allowed size limit of 1000 records.");
     }
 
-    const results = [];
-    let passCount = 0;
-    let failCount = 0;
-    let reviewCount = 0;
-    let secondaryTestCount = 0;
-
-    batch.forEach(item => {
-      const res = this.predictSingle(item);
-      if (res.prediction === "PASS") passCount++;
-      else failCount++;
-      if (res.requires_secondary_test) {
-        reviewCount++;
-        secondaryTestCount++;
-      }
-      results.push(res);
+    if (this.totalAnalysesPerformed + batch.length > this.analysisLimit) throw new Error("Analysis limit would be exceeded");
+    const tests = new Set(), traces = new Set();
+    const results = batch.map(record => {
+      const res = this.predictSingle(record, true);
+      if (tests.has(res.test_id) || traces.has(res.trace_id)) throw new Error("Duplicate test or trace identifier in batch");
+      tests.add(res.test_id); traces.add(res.trace_id);
+      return res;
     });
+    results.forEach(r => this.commitPrediction(r));
+    const passCount = results.filter(r => r.prediction === "PASS").length;
+    const failCount = results.length - passCount;
+    const reviewCount = results.filter(r => r.requires_secondary_test).length;
+    const secondaryTestCount = reviewCount;
 
     const decisionDist = {
       PASS: results.filter(r => r.operational_decision === "PASS").length,
@@ -1761,6 +1760,9 @@ class PredictaInferenceServiceJS {
       id: `BATCH-${Date.now()}`,
       created_at: new Date().toISOString(),
       total_count: results.length,
+      disposition_counts: Object.fromEntries(["PASS","MONITOR","REJECT"].map(d => [d, results.filter(r => r.disposition === d).length])),
+      classifier_pass_count: passCount,
+      classifier_fail_count: failCount,
       pass_count: passCount,
       fail_count: failCount,
       review_count: reviewCount,
@@ -2098,58 +2100,22 @@ class PredictaInferenceServiceJS {
 
     // 1. Add from recent in-memory runs
     this.predictionStore.forEach((p, idx) => {
-      const compId = p.component_id || p.die_id || `CMP-MEM-${idx + 1}`;
+      const compId = p.component_id || p.die_id || p.test_id || p.trace_id;
       if (!seen.has(compId)) {
         seen.add(compId);
         list.push({
           component_id: compId,
           case_id: p.test_id || p.trace_id || `CASE-${compId}`,
-          lot_id: p.lot_id || 'LOT-2026-A',
-          wafer_id: p.wafer_id || 'WFR-01',
+          lot_id: p.lot_id || null,
+          wafer_id: p.wafer_id || null,
           die_id: p.die_id || compId,
           disposition: p.disposition || (p.prediction === 'FAIL' ? 'REJECT' : 'PASS'),
           risk_level: p.risk_level || 'LOW',
           failure_probability: p.probability !== undefined ? Number(p.probability.toFixed(4)) : (p.failure_probability || 0.05),
           anomaly_score: p.anomaly_score !== undefined ? Number(p.anomaly_score.toFixed(3)) : 0.12,
-          burn_in_hour: p.burn_in_hour ?? 24,
-          screened_at: p.created_at || new Date().toISOString(),
+          burn_in_hour: p.burn_in_hour ?? null,
+          screened_at: p.created_at || null,
           source: p.source || 'LIVE_SCREENING'
-        });
-      }
-    });
-
-    // 2. Seed default components from known test cases if store has < 15
-    const defaultSeeds = [
-      { id: "DIE-R00C00", lot: "LOT-SYN-043", wafer: "WFR-043-01", disp: "PASS", risk: "LOW", p: 0.042, anom: 0.11, bh: 24, die: "DIE-R00C00" },
-      { id: "DIE-R15C15", lot: "LOT-SYN-043", wafer: "WFR-043-01", disp: "PASS", risk: "LOW", p: 0.089, anom: 0.18, bh: 24, die: "DIE-R15C15" },
-      { id: "DIE-R20C20", lot: "LOT-SYN-044", wafer: "WFR-044-01", disp: "REJECT", risk: "CRITICAL", p: 0.941, anom: 0.88, bh: 24, die: "DIE-R20C20" },
-      { id: "DIE-R25C10", lot: "LOT-SYN-044", wafer: "WFR-044-02", disp: "MONITOR", risk: "MEDIUM", p: 0.285, anom: 0.45, bh: 24, die: "DIE-R25C10" },
-      { id: "DIE-R30C30", lot: "LOT-SYN-045", wafer: "WFR-045-01", disp: "REJECT", risk: "HIGH", p: 0.782, anom: 0.72, bh: 24, die: "DIE-R30C30" },
-      { id: "DIE-R05C40", lot: "LOT-SYN-045", wafer: "WFR-045-02", disp: "PASS", risk: "LOW", p: 0.061, anom: 0.14, bh: 24, die: "DIE-R05C40" },
-      { id: "DIE-R12C28", lot: "LOT-SYN-046", wafer: "WFR-046-01", disp: "MONITOR", risk: "MEDIUM", p: 0.312, anom: 0.52, bh: 24, die: "DIE-R12C28" },
-      { id: "DIE-R45C15", lot: "LOT-SYN-046", wafer: "WFR-046-02", disp: "REJECT", risk: "CRITICAL", p: 0.995, anom: 0.94, bh: 24, die: "DIE-R45C15" },
-      { id: "DIE-R50C50", lot: "LOT-SYN-047", wafer: "WFR-047-01", disp: "PASS", risk: "LOW", p: 0.053, anom: 0.10, bh: 24, die: "DIE-R50C50" },
-      { id: "DIE-R08C18", lot: "LOT-SYN-048", wafer: "WFR-048-01", disp: "REJECT", risk: "CRITICAL", p: 0.877, anom: 0.81, bh: 24, die: "DIE-R08C18" },
-      { id: "DIE-R35C35", lot: "LOT-SYN-049", wafer: "WFR-049-01", disp: "PASS", risk: "LOW", p: 0.077, anom: 0.15, bh: 24, die: "DIE-R35C35" },
-      { id: "DIE-R22C14", lot: "LOT-SYN-050", wafer: "WFR-050-01", disp: "MONITOR", risk: "MEDIUM", p: 0.248, anom: 0.39, bh: 24, die: "DIE-R22C14" }
-    ];
-
-    defaultSeeds.forEach(s => {
-      if (!seen.has(s.id)) {
-        seen.add(s.id);
-        list.push({
-          component_id: s.id,
-          case_id: `CASE-${s.id}`,
-          lot_id: s.lot,
-          wafer_id: s.wafer,
-          die_id: s.die,
-          disposition: s.disp,
-          risk_level: s.risk,
-          failure_probability: s.p,
-          anomaly_score: s.anom,
-          burn_in_hour: s.bh,
-          screened_at: "2026-09-28T04:00:00.000Z",
-          source: "CANONICAL_BENCHMARK"
         });
       }
     });
@@ -2161,160 +2127,28 @@ class PredictaInferenceServiceJS {
     if (query.risk_level) filtered = filtered.filter(c => c.risk_level === query.risk_level);
     if (query.search) {
       const q = query.search.toLowerCase();
-      filtered = filtered.filter(c => c.component_id.toLowerCase().includes(q) || c.lot_id.toLowerCase().includes(q) || c.die_id.toLowerCase().includes(q));
+      filtered = filtered.filter(c => c.component_id.toLowerCase().includes(q) || (c.lot_id || '').toLowerCase().includes(q) || c.die_id.toLowerCase().includes(q));
     }
 
     return filtered;
   }
 
-  getCanonicalCase(identifier) {
+  getCanonicalCase(identifier, durableRecord = null) {
     if (!identifier) return null;
-    const cleanId = String(identifier).trim();
-
-    // 1. Check in predictionStore
-    const memRec = this.predictionStore.find(r => 
-      r.trace_id === cleanId || r.test_id === cleanId || r.component_id === cleanId || r.die_id === cleanId
-    );
-
-    const targetId = cleanId;
-    const prob = memRec ? (memRec.probability !== undefined ? memRec.probability : memRec.failure_probability || 0.05) : 0.082;
-    const disp = memRec ? (memRec.disposition || (memRec.prediction === 'FAIL' ? 'REJECT' : 'PASS')) : 'PASS';
-    const risk = memRec ? (memRec.risk_level || 'LOW') : 'LOW';
-    const anomScore = memRec ? (memRec.anomaly_score !== undefined ? memRec.anomaly_score : 0.12) : 0.12;
-
-    const rawTelemetry = {
-      supply_voltage: memRec?.supply_voltage || 1.20,
-      output_voltage: memRec?.output_voltage || 1.18,
-      current: memRec?.current || 48.5,
-      leakage_current: memRec?.leakage_current || 120.4,
-      resistance: memRec?.resistance || 13.2,
-      capacitance: memRec?.capacitance || 4.1,
-      threshold_voltage: memRec?.threshold_voltage || 0.465,
-      frequency: memRec?.frequency || 2650.0,
-      propagation_delay: memRec?.propagation_delay || 12.5,
-      setup_time: memRec?.setup_time || 0.84,
-      hold_time: memRec?.hold_time || 0.42,
-      timing_margin: memRec?.timing_margin || 1.85,
-      temperature: memRec?.temperature || 28.5,
-      dynamic_power: memRec?.dynamic_power || 54.2,
-      total_power: memRec?.total_power || 54.8,
-      test_duration: memRec?.test_duration || 150.0
-    };
-
-    const derivedFeatures = {
-      voltage_headroom: Number((rawTelemetry.supply_voltage - rawTelemetry.threshold_voltage).toFixed(4)),
-      voltage_utilization: Number((rawTelemetry.output_voltage / rawTelemetry.supply_voltage).toFixed(4)),
-      leakage_fraction: Number(((rawTelemetry.leakage_current / 1000) / (rawTelemetry.current + 1e-6)).toFixed(6)),
-      power_per_current: Number((rawTelemetry.total_power / (rawTelemetry.current + 1e-6)).toFixed(4)),
-      normalized_timing_margin: Number((rawTelemetry.timing_margin / (rawTelemetry.propagation_delay + 1e-6)).toFixed(4)),
-      frequency_delay_product: Number((rawTelemetry.frequency * rawTelemetry.propagation_delay / 1000).toFixed(4)),
-      thermal_delta: Number((rawTelemetry.temperature - 25.0).toFixed(2)),
-      effective_drive_current: Number((rawTelemetry.current * 0.98).toFixed(2)),
-      rc_delay: Number((rawTelemetry.resistance * rawTelemetry.capacitance * 1e-3).toFixed(4)),
-      timing_slack: Number((rawTelemetry.setup_time + rawTelemetry.hold_time).toFixed(4)),
-      dynamic_power_per_freq: Number((rawTelemetry.dynamic_power / (rawTelemetry.frequency + 1e-6)).toFixed(6)),
-      leakage_temperature_interaction: Number((rawTelemetry.leakage_current * (rawTelemetry.temperature - 25.0) / 1000).toFixed(4))
-    };
-
+    const id = String(identifier).trim();
+    const r = this.predictionStore.find(p => [p.trace_id,p.test_id,p.component_id,p.die_id].includes(id)) || durableRecord;
+    if (!r) return null;
     return {
-      case_id: `CASE-${targetId}`,
-      component_id: targetId,
-      lot_id: memRec?.lot_id || "LOT-SYN-043",
-      wafer_id: memRec?.wafer_id || "WFR-043-01",
-      die_id: memRec?.die_id || targetId,
-      equipment_id: memRec?.equipment_id || "EQP-101",
-      burn_in_hour: memRec?.burn_in_hour ?? 24,
-      input_telemetry: {
-        raw: rawTelemetry,
-        derived: derivedFeatures
-      },
-      data_quality: {
-        status: "PASS",
-        violations: [],
-        checks: {
-          voltage_physical_bound: "VALID",
-          temperature_physical_bound: "VALID",
-          leakage_physical_bound: "VALID",
-          current_physical_bound: "VALID",
-          timing_physical_bound: "VALID"
-        }
-      },
-      module_a: {
-        mad_score: Number(anomScore.toFixed(3)),
-        copod_score: Number((anomScore * 0.85).toFixed(3)),
-        isolation_forest_score: Number((anomScore * 0.92).toFixed(3)),
-        anomaly_fused_score: Number(anomScore.toFixed(3)),
-        anomaly_status: anomScore > 0.70 ? "CRITICAL" : (anomScore > 0.35 ? "MONITOR" : "NORMAL"),
-        pat_limits: {
-          iddq_upper_limit_ua: 35.0,
-          leakage_upper_limit_ua: 250.0
-        }
-      },
-      module_b: {
-        baseline_0h: { iddq_ua: 10.5, ileak_ua: 110.0, tpd_ps: 12.1 },
-        intermediate_24h: { iddq_ua: 12.2, ileak_ua: 120.4, tpd_ps: 12.5 },
-        predicted_168h: {
-          iddq_ua: Number((12.2 + (disp === 'REJECT' ? 18.5 : 2.1)).toFixed(2)),
-          ileak_ua: Number((120.4 + (disp === 'REJECT' ? 65.0 : 8.5)).toFixed(2)),
-          tpd_ps: Number((12.5 + (disp === 'REJECT' ? 2.8 : 0.3)).toFixed(2))
-        },
-        delta_iddq_ua: Number((disp === 'REJECT' ? 18.5 : 2.1).toFixed(2)),
-        delta_ileak_ua: Number((disp === 'REJECT' ? 65.0 : 8.5).toFixed(2)),
-        delta_tpd_ps: Number((disp === 'REJECT' ? 2.8 : 0.3).toFixed(2)),
-        drift_status: disp === 'REJECT' ? "EXCEEDED" : (disp === 'MONITOR' ? "WARNING" : "NOMINAL"),
-        confidence_interval_95: {
-          lower_iddq: Number((12.2 + (disp === 'REJECT' ? 14.2 : 1.2)).toFixed(2)),
-          upper_iddq: Number((12.2 + (disp === 'REJECT' ? 22.8 : 3.0)).toFixed(2))
-        }
-      },
-      latent_risk: {
-        xgboost_probability: Number(prob.toFixed(4)),
-        risk_class: risk,
-        operating_threshold: 0.20,
-        latent_defect_flag: prob >= 0.20
-      },
-      physics_evidence: {
-        arrhenius_acceleration_factor: Number((Math.exp((0.7 / 8.617333262145e-5) * (1 / 298.15 - 1 / (273.15 + rawTelemetry.temperature)))).toFixed(2)),
-        electromigration_mttf_ratio: Number((1.0 / Math.pow(rawTelemetry.current / 40.0, 2.0)).toFixed(3)),
-        thermal_margin_deg_c: Number((125.0 - (rawTelemetry.temperature + rawTelemetry.total_power * 0.045)).toFixed(2)),
-        primary_failure_mechanism: disp === 'REJECT' ? "OXIDE_BREAKDOWN" : (disp === 'MONITOR' ? "ELECTROMIGRATION" : "NOMINAL")
-      },
-      explainability: {
-        dominant_drivers: [
-          { feature: "leakage_current", contribution: 0.342, raw_value: rawTelemetry.leakage_current, direction: "INCREASES_RISK" },
-          { feature: "propagation_delay", contribution: 0.218, raw_value: rawTelemetry.propagation_delay, direction: "INCREASES_RISK" },
-          { feature: "temperature", contribution: 0.155, raw_value: rawTelemetry.temperature, direction: "INCREASES_RISK" },
-          { feature: "supply_voltage", contribution: -0.095, raw_value: rawTelemetry.supply_voltage, direction: "DECREASES_RISK" }
-        ],
-        attributions: [
-          { feature: "leakage_current", value: rawTelemetry.leakage_current, attribution: 0.342 },
-          { feature: "propagation_delay", value: rawTelemetry.propagation_delay, attribution: 0.218 },
-          { feature: "temperature", value: rawTelemetry.temperature, attribution: 0.155 },
-          { feature: "supply_voltage", value: rawTelemetry.supply_voltage, attribution: -0.095 }
-        ],
-        counterfactual_delta: {
-          safe_leakage_limit_ua: 145.0,
-          safe_temperature_limit_c: 45.0,
-          required_cooling_delta_c: rawTelemetry.temperature > 45 ? -(rawTelemetry.temperature - 45) : 0
-        }
-      },
-      decision: {
-        final_disposition: disp,
-        override_reason: disp === 'REJECT' ? "ML_HIGH_RISK_AND_PROGNOSTIC_DRIFT_EXCEEDED" : (disp === 'MONITOR' ? "BORDERLINE_PROGNOSTIC_RISK" : "NOMINAL_QUALIFICATION_PASSED"),
-        governing_policy: "PREDICTA_FAIL_CLOSED_PRECEDENCE_MATRIX",
-        safety_margin: Number((0.20 - prob).toFixed(4))
-      },
-      timestamps: {
-        screened_at: memRec?.created_at || "2026-09-28T04:00:00.000Z",
-        evaluated_at: new Date().toISOString()
-      },
-      provenance: {
-        model_sha256: this.manifest?.model_sha256 || "91bb598ae91155674e40cb0a9f39d1e9bdeacd39875542db88b65e3668f29d98",
-        feature_contract_sha256: "118d6371720822607ea0bece4f6aa2e70390ea66085a676c8c49e83ec42859b9",
-        split_manifest_sha256: "1764dff377386bf41f95f9bb96afb71dd01404bf65bdec9e324ba31afcf7a8dd",
-        dataset_sha256: "e2b969c458864b11ed61a6073ed1356adcbfd6775bb2c44b28023446bf9771fa",
-        release_version: this.manifest?.release_version || "2.0_production"
-      }
+      case_id:r.trace_id, component_id:r.component_id || r.die_id || r.test_id, lot_id:r.lot_id,
+      wafer_id:r.wafer_id, die_id:r.die_id, equipment_id:r.equipment_id, burn_in_hour:r.burn_in_hour,
+      input_telemetry:r.input_telemetry || null,
+      data_quality:{status:r.telemetry_quality,quality_score:r.quality_score},
+      module_a:{...r.ml_details?.anomaly_detection,anomaly_status:r.anomaly_status},
+      module_b:{predictions:r.ml_details?.drift_prediction,safety_slope:r.ml_details?.safety_slope,drift_status:r.drift_status},
+      latent_risk:{xgboost_probability:r.probability ?? r.failure_probability,risk_class:r.risk_level,threshold:r.threshold},
+      explainability:r.explainability || null,
+      decision:{final_disposition:r.disposition,override_reason:r.decision_reason,recommended_action:r.recommended_action},
+      timestamps:{screened_at:r.created_at},provenance:{model_version:r.model_version,source:r.source}
     };
   }
 
@@ -2579,10 +2413,11 @@ class PredictaInferenceServiceJS {
     };
   }
 
-  generateReport(type = "COMPONENT_QUALIFICATION", id = null, options = {}) {
+  generateReport(type = "COMPONENT_QUALIFICATION", id = null, options = {}, durableRecord = null) {
     const cleanType = (type || "COMPONENT_QUALIFICATION").toUpperCase();
-    const cleanId = id || "DIE-R20C20";
-    const caseData = this.getCanonicalCase(cleanId);
+    const cleanId = id;
+    const caseData = this.getCanonicalCase(cleanId, durableRecord);
+    if (!caseData) return null;
 
     return {
       report_type: cleanType,

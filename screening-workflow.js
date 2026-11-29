@@ -1,0 +1,149 @@
+'use strict';
+(function() {
+  function parseCsv(text) {
+    const rows = [];
+    let row = [], field = '', quoted = false, closed = false;
+    const input = text.replace(/^\uFEFF/,'');
+    function finishRow() {
+      row.push(field.trim());
+      if (row.some(x => x !== '')) rows.push(row);
+      row = []; field = ''; closed = false;
+    }
+    for (let i=0; i<input.length; i++) {
+      const c = input[i];
+      if (quoted) {
+        if (c !== '"') field += c;
+        else if (input[i+1] === '"') {field += '"'; i++;}
+        else {quoted = false; closed = true;}
+      } else if (c === ',') {row.push(field.trim()); field=''; closed=false;}
+      else if (c === '\n' || c === '\r') {if (c === '\r' && input[i+1] === '\n') i++; finishRow();}
+      else if (c === '"' && !field && !closed) quoted=true;
+      else if (closed || c === '"') throw new Error('Invalid quoted field in CSV row ' + (rows.length+1));
+      else field += c;
+    }
+    if (quoted) throw new Error('Unclosed quote in CSV');
+    finishRow();
+    const headers = rows.shift();
+    if (!headers || !rows.length) throw new Error('Supply a header and at least one data row');
+    if (headers.includes('') || new Set(headers).size !== headers.length) throw new Error('Blank or duplicate column name');
+    return rows.map((r,i) => {
+      if (r.length !== headers.length) throw new Error('Incorrect column count in row ' + (i+2));
+      return Object.fromEntries(headers.map((k,j) => [k,r[j]]));
+    });
+  }
+
+  function compareOutcomes(run, truth) {
+    if (run.mode !== 'trajectory') throw new Error('168h outcomes require paired checkpoint screening');
+    const signature = r => JSON.stringify([r.lot_id,r.component_id]);
+    const expected = new Map(run.results.map(r => [signature(r),r]));
+    const errors = {iddq:0,ileak:0,tpd:0};
+    const counts = {TP:0,FP:0,TN:0,FN:0};
+    let earlyFailures = 0;
+    for (const row of truth) {
+      const key = signature(row);
+      const r = expected.get(key);
+      if (!r) throw new Error('Unknown or duplicate outcome for ' + row.component_id);
+      expected.delete(key);
+      for (const c of Object.keys(errors)) {
+        const raw = row[c+'_168h'];
+        if (raw === undefined || raw === '' || !Number.isFinite(Number(raw)) || Number(raw)<0) throw new Error('Invalid 168h reading for ' + c);
+        errors[c] += Math.abs(r.forecasts[c].predicted_168h-Number(raw));
+      }
+      if (![0,1,'0','1'].includes(row.passed_24h) || ![0,1,'0','1'].includes(row.latent_168h_failure)) throw new Error('Outcomes require binary passed_24h and latent_168h_failure');
+      if (Number(row.passed_24h) === 0) {
+        if (Number(row.latent_168h_failure)) throw new Error('A device failed by 24h cannot have a latent target');
+        earlyFailures++; continue;
+      }
+      const positive = Number(row.latent_168h_failure) === 1;
+      const flagged = r.disposition !== 'PASS';
+      counts[positive ? (flagged ? 'TP':'FN') : (flagged ? 'FP':'TN')]++;
+    }
+    if (expected.size) throw new Error('Missing outcomes for ' + expected.size + ' screened devices');
+    for (const c of Object.keys(errors)) errors[c] /= truth.length;
+    return {components:truth.length,already_failed_24h:earlyFailures,flagged_means:'MONITOR or REJECT',...counts,mae:errors};
+  }
+  if (typeof module !== 'undefined' && module.exports) {module.exports={parseCsv,compareOutcomes}; return;}
+  const byId = id => document.getElementById(id);
+  let records, run, mode, revision = 0, busy = false, sample = false;
+  const note = message => {byId('screening-status').textContent = message;};
+  function table(headers, rows) {
+    const head = byId('csv-preview-thead'), body = byId('csv-preview-tbody');
+    head.replaceChildren(); body.replaceChildren();
+    for (const h of headers) {const cell=document.createElement('th'); cell.textContent=h; head.append(cell);}
+    for (const r of rows) {
+      const tr=document.createElement('tr');
+      for (const value of r) {const td=document.createElement('td'); td.textContent=value; tr.append(td);}
+      body.append(tr);
+    }
+  }
+  window.resetCsvWorkflow = function() {
+    revision++; records=null; run=null; busy=false; sample=false;
+    byId('csv-file-input').value=''; byId('truth-input').value='';
+    byId('csv-preview-card').style.display='none'; byId('screening-results-actions').hidden=true;
+    byId('btn-run-batch-screening').disabled=false; byId('screening-eval').textContent=''; note('');
+  };
+  async function readEarly(name, source, isSample=false) {
+    window.resetCsvWorkflow(); const token=revision;
+    try {
+      const parsed=parseCsv(await source());
+      if (revision!==token) return;
+      if (parsed.length>1000) throw new Error('Supply at most 1000 devices per upload');
+      records=parsed; sample=isSample;
+      mode=Object.hasOwn(records[0],'iddq_0h') ? 'trajectory' : 'snapshot';
+      byId('csv-preview-card').style.display='block'; byId('csv-preview-filename').textContent=name;
+      byId('csv-preview-meta').textContent=records.length+' components · '+mode+' screening';
+      const keys=Object.keys(records[0]);
+      table(keys,records.slice(0,10).map(r=>keys.map(k=>r[k])));
+      note('Preview shows the first '+Math.min(10,records.length)+' rows. Run screening to score all components.');
+    } catch(e) {if (revision===token) note(e.message);}
+  }
+  const example = name => '/examples/screening/lot048_'+name+'.csv';
+  async function exampleText(name) {
+    const res=await fetch(example(name)); if (!res.ok) throw new Error('Example file unavailable');
+    return res.text();
+  }
+  window.loadBenchmarkCSV=()=>readEarly('Synthetic benchmark lot 048',()=>exampleText('early'),true);
+  window.downloadSampleCSV=()=>{const a=document.createElement('a'); a.href=example('early'); a.download='lot048_early.csv'; a.click();};
+  window.handleCsvFileSelect=e=>{const file=e.target.files[0]; if(file) readEarly(file.name,()=>file.text());};
+  window.executeBatchScreening=async function() {
+    if (!records || busy || run) return;
+    busy=true; const token=revision;
+    const btn=byId('btn-run-batch-screening'); btn.disabled=true; note('Screening '+records.length+' components…');
+    try {
+      const result=await predictMeasurementBatch({mode,records},'/screening/lot');
+      if (revision!==token) return;
+      if (!result.receipt || result.results?.length!==records.length) throw new Error('Incomplete result from inference service');
+      run=result;
+      const fmt=x=>Number(x).toFixed(2);
+      if (mode==='trajectory') {
+        table(['Lot','Device','Decision','IDDQ 168h (µA)','Leakage 168h (µA)','Delay 168h (ns)','Evidence'],
+          run.results.map(r=>[r.lot_id,r.component_id,r.disposition,...['iddq','ileak','tpd'].map(c=>{
+            const f=r.forecasts[c]; return fmt(f.predicted_168h)+' ['+fmt(f.lower90)+', '+fmt(f.upper90)+']';
+          }),r.reasons.join('. ') || r.lot_reference_status]));
+      } else table(['Lot','Device','Decision','Defect score','Largest measured contributions (log odds)'],run.results.map(r=>[r.lot_id,r.component_id,r.disposition,fmt(r.probability),r.path_evidence.slice(0,3).map(e=>e.feature+' = '+e.value+' ('+fmt(e.log_odds_contribution)+')').join(', ')]));
+      note('Screened '+records.length+' components. PASS '+run.counts.PASS+' · MONITOR '+run.counts.MONITOR+' · REJECT '+run.counts.REJECT+'.');
+      byId('screening-results-actions').hidden=false;
+      byId('truth-controls').hidden=mode!=='trajectory'; byId('benchmark-truth').hidden=!sample;
+    } catch(e) {if (revision===token) {note(e.message);btn.disabled=false;}}
+    finally {if (revision===token) busy=false;}
+  };
+  async function reveal(source) {
+    const token=revision, saved=run;
+    if (!saved) return;
+    try {
+      const text=await source(); if (revision!==token) return;
+      const m=compareOutcomes(saved,parseCsv(text));
+      byId('screening-eval').textContent='Compared '+m.components+' outcomes. '+m.already_failed_24h+' already failed at 24h. Eligible dies: '+m.TP+' defects flagged, '+m.FN+' escaped, '+m.FP+' healthy flagged, '+m.TN+' healthy passed. MAE: IDDQ '+m.mae.iddq.toFixed(2)+' µA, leakage '+m.mae.ileak.toFixed(2)+' µA, delay '+m.mae.tpd.toFixed(2)+' ns.';
+    } catch(e) {if (revision===token) byId('screening-eval').textContent=e.message;}
+  }
+  byId('benchmark-truth').onclick=()=>reveal(()=>exampleText('outcomes'));
+  byId('truth-input').onchange=e=>{const f=e.target.files[0]; if(f) reveal(()=>f.text());};
+  byId('export-screening').onclick=()=>{
+    if (!run) return;
+    const a=document.createElement('a'); const url=URL.createObjectURL(new Blob([JSON.stringify(run,null,2)],{type:'application/json'}));
+    a.href=url; a.download='screening-'+run.receipt.slice(0,12)+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  const zone=byId('csv-upload-zone');
+  zone.ondragover=e=>e.preventDefault();
+  zone.ondrop=e=>{e.preventDefault();const f=e.dataTransfer.files[0]; if(f) readEarly(f.name,()=>f.text());};
+})();

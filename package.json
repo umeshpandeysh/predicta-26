@@ -21,7 +21,7 @@
     "test:reproducibility": "node tests/test_training_reproducibility.js",
     "test:cert": "node tests/test_release_certification.js",
     "start": "node src/api/server.js",
-    "test:core": "node tests/test_real_xgboost_model_validation.js && node tests/test_threshold_contract.js && node tests/test_inference.js && node tests/test_js_python_parity.js && node tests/test_adversarial_security.js && node tests/test_precedence_matrix.js && node tests/test_multi_model_decision_contract.js && node tests/test_ml_contract_validation.js && node tests/test_native_xgboost_runner.js && node tests/test_frontend_authoritative_contract.js && node tests/test_latent_trajectory_target.js && node tests/test_data_foundation.js && node tests/test_prognostic_trajectory.js",
+    "test:core": "node tests/test_real_xgboost_model_validation.js && node tests/test_threshold_contract.js && node tests/test_inference.js && node tests/test_js_python_parity.js && node tests/test_adversarial_security.js && node tests/test_precedence_matrix.js && node tests/test_multi_model_decision_contract.js && node tests/test_ml_contract_validation.js && node tests/test_native_xgboost_runner.js && node tests/test_frontend_authoritative_contract.js && node tests/test_latent_trajectory_target.js && node tests/test_data_foundation.js && node tests/test_prognostic_trajectory.js && npm run test:screening",
     "test:release": "node tests/test_release_certification.js && node tests/test_risk_fusion.js && node tests/test_counterfactual_and_disposition.js && node tests/test_training_reproducibility.js && node tests/test_docs_threshold_consistency.js && node tests/test_phase4_production_readiness.js && node tests/test_phase2_security.js && node tests/test_phase2_production_hardening.js",
     "test:security": "node tests/test_adversarial_security.js && node tests/test_phase2_security.js && node tests/test_phase2_production_hardening.js",
     "test:risk-fusion": "node tests/test_risk_fusion.js",
@@ -46,7 +46,9 @@
     "evaluate:phase3": "node scripts/run_python.js src/evaluation/evaluate_phase3_prognostics_and_decision.py",
     "evaluate:economic": "node scripts/run_python.js src/evaluation/economic_impact_model.py",
     "evaluate:generator": "node scripts/run_python.js src/evaluation/evaluate_synthetic_generator_independence.py",
-    "evaluate:ood": "node scripts/run_python.js src/evaluation/evaluate_ood_insufficient_evidence.py"
+    "evaluate:ood": "node scripts/run_python.js src/evaluation/evaluate_ood_insufficient_evidence.py",
+    "test:screening": "node tests/test_lot_screening.js && node scripts/verify_early_screening.js",
+    "test:screening:browser": "node tests/test_blind_lot_browser.js && node tests/test_browser_e2e_real.js"
   },
   "repository": {
     "type": "git",
@@ -67,5 +69,8 @@
   "bugs": {
     "url": "https://github.com/umeshpandeysh/predicta-26/issues"
   },
-  "homepage": "https://github.com/umeshpandeysh/predicta-26#readme"
+  "homepage": "https://github.com/umeshpandeysh/predicta-26#readme",
+  "devDependencies": {
+    "puppeteer-core": "^24.43.1"
+  }
 }

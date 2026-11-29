@@ -177,6 +177,10 @@ class MasterAetherForensicPipeline:
         self.df_val = pd.read_csv(VAL_CSV_PATH)
         self.df_test = pd.read_csv(TEST_CSV_PATH)
 
+        for split in ("df_train", "df_val", "df_test"):
+            frame = getattr(self, split)
+            setattr(self, split, frame.loc[frame.burn_in_hour.between(0, 24)].reset_index(drop=True))
+
         # Ground truth labels
         self.y_train = ((self.df_train["result"] == "FAIL") | (self.df_train.get("is_latent", 0) == 1) | (self.df_train["defect_type"] != "NORMAL")).astype(int).to_numpy()
         self.y_val = ((self.df_val["result"] == "FAIL") | (self.df_val.get("is_latent", 0) == 1) | (self.df_val["defect_type"] != "NORMAL")).astype(int).to_numpy()
@@ -312,17 +316,11 @@ class MasterAetherForensicPipeline:
             model.fit(X_tr, self.y_train)
             p_val = model.predict_proba(X_va)[:, 1]
 
-            best_th = 0.20
-            best_m = None
-            for th in np.linspace(0.05, 0.60, 56):
-                m = evaluate_binary_predictions(self.y_val, p_val, float(th))
-                if m["recall"] >= 0.98:
-                    if best_m is None or m["fpr"] < best_m["fpr"]:
-                        best_m = m
-                        best_th = float(th)
-
-            if best_m is None:
-                best_m = evaluate_binary_predictions(self.y_val, p_val, 0.20)
+            points = [(float(th), evaluate_binary_predictions(self.y_val, p_val, float(th)))
+                      for th in np.linspace(0.05, 0.60, 56)]
+            feasible = [(th, m) for th, m in points if m["recall"] >= 0.98]
+            best_th, best_m = (min(feasible, key=lambda item: (item[1]["fpr"], -item[1]["recall"]))
+                               if feasible else max(points, key=lambda item: (item[1]["recall"], -item[1]["fpr"])))
 
             val_records.append({
                 "model_name": name,
@@ -339,7 +337,12 @@ class MasterAetherForensicPipeline:
         val_df = pd.DataFrame(val_records)
         print("Validation Selection Matrix:\n", val_df)
 
-        chosen_name = "XGBoost_Expanded"
+        # Minimize false alarms at the target recall. When no candidate meets the
+        # constraint use the highest validation recall, breaking ties by FPR.
+        feasible = val_df[val_df.val_recall >= .98]
+        ranked = (feasible.sort_values(["val_fpr", "val_pr_auc"], ascending=[True, False])
+                  if not feasible.empty else val_df.sort_values(["val_recall", "val_fpr"], ascending=[False, True]))
+        chosen_name = ranked.iloc[0]["model_name"]
         chosen_model, is_exp, chosen_th = trained_models[chosen_name]
         return chosen_model, {"name": chosen_name, "is_exp": is_exp, "chosen_th": chosen_th}, val_df
 
@@ -370,6 +373,9 @@ class MasterAetherForensicPipeline:
             "model_sha256": self.model_sha,
             "test_used_for_selection": False,
             "selected_model": model_info["name"],
+            "selected_threshold": model_info["chosen_th"],
+            "selected_result": evaluate_binary_predictions(self.y_test, p_test, model_info["chosen_th"]),
+            "cohort": "0 to 24h measurements",
             "operating_points": results,
         }
 
@@ -379,13 +385,13 @@ class MasterAetherForensicPipeline:
         print("Locked Test Results (Calculated):", json.dumps(results, indent=2))
         return test_record
 
-    def run_latent_defect_forensic(self, chosen_model: Any) -> Dict[str, Any]:
+    def run_latent_defect_forensic(self, chosen_model: Any, model_info: Dict[str, Any]) -> Dict[str, Any]:
         """Phase 9: Genuine Latent-Defect Component Evaluation."""
         print("\n--- PHASE 9: Genuine Latent-Defect Forensic Evaluation ---")
         latent_df = self.df_test[self.df_test["is_latent"] == 1].copy()
         total_latent = len(latent_df)
 
-        X_latent = build_challenger_features(latent_df, expanded=True)
+        X_latent = build_challenger_features(latent_df, expanded=model_info["is_exp"])
         probs = chosen_model.predict_proba(X_latent)[:, 1]
 
         service = PredictaInferenceService()
@@ -578,19 +584,19 @@ class MasterAetherForensicPipeline:
         }
         return multi_seed_record
 
-    def run_multi_module_fusion_evaluation(self, chosen_model: Any) -> Dict[str, Any]:
+    def run_multi_module_fusion_evaluation(self, chosen_model: Any, model_info: Dict[str, Any]) -> Dict[str, Any]:
         """Phase 4 & 5: Genuine Multi-Module Production Fusion Execution & Ablation."""
         print("\n--- PHASE 4 & 5: Genuine Production Multi-Module Fusion Execution ---")
-        p_test = chosen_model.predict_proba(self.X_test_exp)[:, 1]
+        p_test = chosen_model.predict_proba(self.X_test_exp if model_info["is_exp"] else self.X_test_base)[:, 1]
         service = PredictaInferenceService()
 
-        xgb_flags = (p_test >= 0.20).astype(int)
+        xgb_flags = (p_test >= model_info["chosen_th"]).astype(int)
         anomaly_flags = []
         drift_flags = []
         physics_flags = []
         production_disposition_flags = []
 
-        print("Executing PredictaInferenceService module evaluations across all 7,500 test records...")
+        print(f"Executing PredictaInferenceService across {len(self.df_test):,} early records...")
         for idx, (_, row) in enumerate(self.df_test.iterrows()):
             rec = row.to_dict()
             res = service.predict_single(rec, retrospective=True)
@@ -678,8 +684,9 @@ class MasterAetherForensicPipeline:
         print(f"Top 5 SHAP Features: {[f['feature'] for f in global_summary['top_10_features'][:5]]}")
 
         # 3. Local SHAP Sample Explanations (Defective vs Nominal)
-        nominal_idx = int(np.where(self.y_test[:500] == 0)[0][0])
-        defective_idx = int(np.where(self.y_test[:500] == 1)[0][0])
+        sample_defect = (test_sample.result.eq("FAIL") | test_sample.is_latent.eq(1) | test_sample.defect_type.ne("NORMAL")).to_numpy()
+        nominal_idx = int(np.flatnonzero(~sample_defect)[0])
+        defective_idx = int(np.flatnonzero(sample_defect)[0])
 
         nominal_explanation = shap_engine.explain_instance(test_sample.iloc[nominal_idx].to_dict())
         defective_explanation = shap_engine.explain_instance(test_sample.iloc[defective_idx].to_dict())
@@ -884,7 +891,7 @@ class MasterAetherForensicPipeline:
             "limitations": [
                 "Continuous 168h target columns (iddq_168h, ileak_168h, tpd_168h) are not recorded in test.csv; regression is truthfully marked NOT_COMPUTABLE.",
                 "Financial impact is evaluated under parameterized decision-cost scenarios (C_FN=50.0, C_FP=5.0, C_TP=1.0, C_TN=0.0) reflecting standard semiconductor reliability engineering.",
-                "Test populations differ between PREDICTA (7,500 units, 3,311 defects) and external reference baseline (1,449 units, 102 defects); comparisons must note sample size disparity.",
+                f"PREDICTA has {len(self.y_test):,} early records including {int(self.y_test.sum()):,} defects. The external reference has 1,449 units including 102 defects.",
             ],
             "integrity": {
                 "hardcoded_predicta_metrics": 0,
@@ -909,8 +916,8 @@ class MasterAetherForensicPipeline:
         md_content = f"""# PREDICTA-26 — Final Production ML, SHAP Explainability & Financial Impact Benchmark
 
 **Repository**: `umeshpandeysh/predicta-26`  
-**Git Commit**: `{self.git_commit}`  
-**Generated UTC**: `{self.timestamp}`  
+**Git Commit**: `{self.git_commit}`
+**Generated UTC**: `{self.timestamp}`
 **Status**: **VERIFIED (100% Genuine Execution — Zero Hardcoded Metrics)**  
 
 ---
@@ -920,12 +927,12 @@ class MasterAetherForensicPipeline:
 This report establishes the final, independently verified benchmark for PREDICTA-26 incorporating:
 1. **True Production SHAP Explainability** via `shap.TreeExplainer` on the frozen production model
 2. **Decision-Cost Financial Impact Engine** across parameterized semiconductor manufacturing scenarios
-3. **Locked-Test Classification & Latent Defect Screening** ($N=7,500$ across 3 held-out lots)
+3. **Locked-Test Classification & Latent Defect Screening** ($N={len(self.y_test):,}$ across 3 held-out lots)
 4. **Group-Based Cross-Lot Validation & Stochastic Multi-Seed Stability**
 
 ---
 
-## 2. Core Screening Performance Summary ($N=7,500$, Defects $= 3,311$)
+## 2. Core Screening Performance Summary ($N={len(self.y_test):,}$, Defects $= {int(self.y_test.sum()):,}$)
 
 | Configuration | Defect Recall | Escape Rate (FNR) | False Positive Rate (FPR) | Precision | F1-Score | Latent Recall ($N=30$) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -957,7 +964,7 @@ This report establishes the final, independently verified benchmark for PREDICTA
   - Standard Burn-In Screening ($C_{{\\text{{TP}}}}$): **1.0 unit**
   - Nominal Processing ($C_{{\\text{{TN}}}}$): **0.0 units**
 
-### Economic Impact Comparison ($N=7,500$ Units):
+### Economic Impact Comparison ($N={len(self.y_test):,}$ Units):
 - **No-ML Baseline Cost**: **{fin_rec['baseline_comparisons']['no_ml_baseline_cost']['total_cost']} units** ({fin_rec['baseline_comparisons']['no_ml_baseline_cost']['cost_per_component']} / unit)
 - **Static Datasheet Limits Cost**: **{fin_rec['baseline_comparisons']['static_limits_baseline_cost']['total_cost']} units**
 - **PREDICTA Challenger ($\\theta=0.20$) Cost**: **{fin_rec['primary_challenger_costs']['theta_0.20_cost']['total_cost']} units** ({fin_rec['primary_challenger_costs']['theta_0.20_cost']['cost_per_component']} / unit)
@@ -1005,7 +1012,7 @@ def main():
     opt_rec = runner.evaluate_locked_test(chosen_model, model_info)
 
     # 4. Latent Defect Forensic Audit
-    latent_rec = runner.run_latent_defect_forensic(chosen_model)
+    latent_rec = runner.run_latent_defect_forensic(chosen_model, model_info)
 
     # 5. Genuine Cross-Lot Validation
     cross_rec = runner.run_genuine_cross_lot_validation()
@@ -1014,7 +1021,7 @@ def main():
     multi_rec = runner.run_genuine_multi_seed_validation()
 
     # 7. Multi-Module Fusion
-    fusion_rec = runner.run_multi_module_fusion_evaluation(chosen_model)
+    fusion_rec = runner.run_multi_module_fusion_evaluation(chosen_model, model_info)
 
     # 8. True Production SHAP
     shap_rec = runner.run_production_shap_analysis()

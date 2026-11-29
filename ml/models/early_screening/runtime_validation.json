@@ -1,0 +1,33 @@
+{
+  "snapshot": {
+    "positive": {
+      "PASS": 3,
+      "MONITOR": 24,
+      "REJECT": 677
+    },
+    "negative": {
+      "PASS": 395,
+      "MONITOR": 661,
+      "REJECT": 160
+    }
+  },
+  "trajectory": {
+    "components": 800,
+    "already_failed_24h": 23,
+    "flagged_means": "MONITOR or REJECT",
+    "TP": 19,
+    "FP": 1,
+    "TN": 757,
+    "FN": 0,
+    "mae": {
+      "iddq": 21.516553724619186,
+      "ileak": 3.1511488184806806,
+      "tpd": 2.8729814165354797
+    }
+  },
+  "trajectory_dispositions": {
+    "PASS": 757,
+    "REJECT": 42,
+    "MONITOR": 1
+  }
+}

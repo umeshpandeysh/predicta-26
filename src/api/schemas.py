@@ -33,6 +33,8 @@ class TelemetryRecordInput(BaseModel):
     test_duration: float = Field(..., description="ATE test execution duration in ms")
 
     # Optional metadata identifiers
+    component_id: Optional[str] = None
+    trace_id: Optional[str] = None
     test_id: Optional[str] = Field(None, description="Unique test run identifier")
     wafer_id: Optional[str] = Field(None, description="Silicon wafer identifier")
     die_id: Optional[str] = Field(None, description="Die identifier on wafer")

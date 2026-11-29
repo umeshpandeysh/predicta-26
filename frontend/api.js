@@ -224,7 +224,8 @@ async function predictMeasurementRecord(record) {
 /**
  * Sends batch measurement records to POST /api/predict/batch.
  */
-async function predictMeasurementBatch(recordsList) {
+async function predictMeasurementBatch(recordsList, endpoint = "/predict/batch") {
+  if (!["/predict/batch", "/screening/lot"].includes(endpoint)) throw new Error("Unknown screening endpoint");
   try {
     let headers = getAuthHeaders();
     if (!headers["Authorization"]) {
@@ -232,7 +233,7 @@ async function predictMeasurementBatch(recordsList) {
       if (token) headers["Authorization"] = `Bearer ${token}`;
     }
 
-    let res = await fetch(`${PREDICTA_API_BASE_URL}/predict/batch`, {
+    let res = await fetch(`${PREDICTA_API_BASE_URL}${endpoint}`, {
       method: "POST",
       headers: { 
         "Content-Type": "application/json",
@@ -255,7 +256,7 @@ async function predictMeasurementBatch(recordsList) {
       const freshToken = await ensureSession(true);
       if (freshToken) {
         headers["Authorization"] = `Bearer ${freshToken}`;
-        res = await fetch(`${PREDICTA_API_BASE_URL}/predict/batch`, {
+        res = await fetch(`${PREDICTA_API_BASE_URL}${endpoint}`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",

@@ -1,11 +1,11 @@
 {
   "report_metadata": {
     "title": "PREDICTA-26 Real Browser Dashboard E2E Integration Benchmark",
-    "execution_timestamp_utc": "2026-09-27T21:36:52.729Z",
+    "execution_timestamp_utc": "2026-11-29T13:09:30.386Z",
     "browser_engine": "Headless Chromium (Puppeteer-Core)",
-    "browser_version": "Chrome/153.0.8010.53",
+    "browser_version": "HeadlessChrome/158.0.8127.0",
     "target_url": "http://localhost:3000/index.html",
-    "api_base_url": "http://localhost:8000/api"
+    "api_base_url": "http://localhost:3000/api"
   },
   "summary": {
     "total_cases": 10,
@@ -23,7 +23,7 @@
       "response_captured": true,
       "ui_render_verified": true,
       "passed": true,
-      "details": "Nominal component evaluated to PASS (P=0.04%)"
+      "details": "Nominal component evaluated to PASS (P=0.02%)"
     },
     {
       "case": "CASE B (Active Current Normalization)",
@@ -34,7 +34,7 @@
       "response_captured": true,
       "ui_render_verified": true,
       "passed": true,
-      "details": "46.5 mA active current correctly normalized via /4.47*200 bridge to 2080.5 uA baseline (PASS)"
+      "details": "Measured drive current (46.5 mA) and standby current (10.7 µA) stayed distinct through inference."
     },
     {
       "case": "CASE C (True Leakage Anomaly)",
@@ -45,7 +45,7 @@
       "response_captured": true,
       "ui_render_verified": true,
       "passed": true,
-      "details": "Severe leakage anomaly flagged as REJECT (P=99.54%)"
+      "details": "Severe leakage anomaly flagged as REJECT (P=99.61%)"
     },
     {
       "case": "CASE D (Invalid Input / DQ Failure)",
@@ -81,7 +81,7 @@
       "gpr_activated": true,
       "has_history": true,
       "forecast_168h_present": true,
-      "details": "Genuine 0h+24h telemetry activated GPR engine: 168h Tpd Forecast = 197.43 ps"
+      "details": "Genuine 0h+24h telemetry activated GPR engine: 168h Tpd Forecast = 197.43 ns"
     },
     {
       "case": "CASE G (OOD / Unseen Equipment ID)",

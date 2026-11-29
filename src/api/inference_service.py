@@ -855,6 +855,9 @@ class PredictaInferenceService:
 
         return {
             "total": len(results),
+            "disposition_counts": {key: sum(r["disposition"] == key for r in results) for key in ("PASS", "MONITOR", "REJECT")},
+            "classifier_pass_count": pass_count,
+            "classifier_fail_count": fail_count,
             "pass_count": pass_count,
             "fail_count": fail_count,
             "results": results,

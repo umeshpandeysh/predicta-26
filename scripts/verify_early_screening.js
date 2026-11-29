@@ -1,0 +1,62 @@
+'use strict';
+// Exercise the shipped scoring and outcome-comparison code on every eligible held-out row.
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const root = require('node:path').resolve(__dirname,'..');
+const read = name => fs.readFileSync(root+'/'+name,'utf8');
+const {parseCsv, compareOutcomes} = require('../screening-workflow');
+const {screenLot} = require('../src/api/early_screening');
+const {evaluateComponentState} = require('../src/evaluation/latent_trajectory');
+const validation = require('../ml/models/early_screening/validation.json');
+const features = validation.snapshot.features;
+const groups = new Map();
+function group(id,r) {
+  if (!groups.has(id)) groups.set(id,[]);
+  groups.get(id).push(r);
+}
+const snapshot = {positive:{PASS:0,MONITOR:0,REJECT:0},negative:{PASS:0,MONITOR:0,REJECT:0}};
+for (const row of parseCsv(read('ml/data/processed/test.csv'))) {
+  if (Number(row.burn_in_hour)>=0 && Number(row.burn_in_hour)<=24) group(row.lot_id,row);
+}
+for (const rows of groups.values()) {
+  const input=rows.map(r=>({lot_id:r.lot_id,component_id:r.test_id,burn_in_hour:r.burn_in_hour,
+    ...Object.fromEntries(features.map(f=>[f,r[f]]))}));
+  const {results} = screenLot('snapshot',input);
+  results.forEach((r,i)=>{
+    const t=rows[i];
+    snapshot[t.result==='FAIL' || t.is_latent==='1' || t.defect_type!=='NORMAL' ? 'positive':'negative'][r.disposition]++;
+  });
+}
+assert.deepEqual(snapshot,validation.snapshot.test);
+groups.clear();
+const allowed=new Set(require('../ml/data/split_manifest.json').lots.test);
+const chips=new Map();
+for (const row of parseCsv(read('data/synthetic/semiconductor_synthetic_full.csv'))) {
+  if (!allowed.has(row.lot_id)) continue;
+  if (!chips.has(row.component_id)) chips.set(row.component_id,{});
+  chips.get(row.component_id)[row.burn_in_hour]=row;
+}
+const keys=['iddq','ileak','tpd'];
+const outcomes=[];
+for (const [component_id,h] of chips) {
+  const lot_id=h[0].lot_id;
+  const row={component_id,lot_id};
+  const truth={component_id,lot_id};
+  for (const c of keys) {
+    for (const t of [0,24]) row[c+'_'+t+'h']=h[t][c];
+    truth[c+'_168h']=h[168][c];
+  }
+  const target=evaluateComponentState(h[24],h[168]);
+  truth.passed_24h=Number(target.state_24h==='PASS');
+  truth.latent_168h_failure=Number(target.latent_168h_failure);
+  group(lot_id,row); outcomes.push(truth);
+}
+const results=[...groups.values()].flatMap(rows=>screenLot('trajectory',rows).results);
+const trajectory=compareOutcomes({mode:'trajectory',results},outcomes);
+for (const c of keys) assert.ok(Math.abs(trajectory.mae[c]-validation.trajectory.forecasts[c].test_mae)<1e-8);
+const counts={};
+for (const r of results) counts[r.disposition]=(counts[r.disposition]||0)+1;
+const report={snapshot,trajectory,trajectory_dispositions:counts};
+if (process.argv.includes('--write')) fs.writeFileSync(root+'/ml/models/early_screening/runtime_validation.json',JSON.stringify(report,null,2)+'\n');
+else assert.deepEqual(report,require('../ml/models/early_screening/runtime_validation.json'));
+console.log(JSON.stringify(report,null,2));

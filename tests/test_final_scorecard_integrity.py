@@ -11,6 +11,7 @@ Verifies:
 """
 
 from pathlib import Path
+import csv
 import json
 import subprocess
 import pytest
@@ -115,8 +116,12 @@ def test_06_production_ml_metrics_validity(scorecard_data):
     assert 0.0 <= c020["fpr"] <= 1.0
     assert 0.0 <= c020["precision"] <= 1.0
     assert 0.0 <= c020["f1"] <= 1.0
-    assert c020["tp"] + c020["fn"] == 3311
-    assert c020["tn"] + c020["fp"] == 4189
+    with (PROJECT_ROOT / "ml/data/processed/test.csv").open() as source:
+        eligible = [row for row in csv.DictReader(source) if 0 <= float(row["burn_in_hour"]) <= 24]
+    positives = sum(row["result"] == "FAIL" or row["is_latent"] == "1" or row["defect_type"] != "NORMAL" for row in eligible)
+    assert (len(eligible), positives) == (1920, 704)
+    assert c020["tp"] + c020["fn"] == positives
+    assert c020["tn"] + c020["fp"] == len(eligible) - positives
 
 
 def test_07_shap_and_financial_sections_populated(scorecard_data):

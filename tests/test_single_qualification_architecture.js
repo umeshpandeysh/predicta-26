@@ -87,6 +87,16 @@ createMockElement("adm-in-leakage", "110");
 createMockElement("adm-in-tpd", "11");
 createMockElement("adm-in-power", "42");
 
+createMockElement("adm-measured-output_voltage", "1.1396");
+createMockElement("adm-measured-current", "45.8784");
+createMockElement("adm-measured-resistance", "15.1324");
+createMockElement("adm-measured-capacitance", "4.7021");
+createMockElement("adm-measured-threshold_voltage", "0.5185");
+createMockElement("adm-measured-setup_time", "0.8674");
+createMockElement("adm-measured-hold_time", "0.4109");
+createMockElement("adm-measured-timing_margin", "3.4278");
+createMockElement("adm-measured-total_power", "51.9425");
+createMockElement("adm-ate-duration", "151.31");
 createMockElement("adm-in-result-empty");
 createMockElement("adm-in-result-content");
 createMockElement("adm-in-res-badge");
