@@ -712,7 +712,7 @@ async function handleApiRequest(req, res) {
     try {
       const batchList = Array.isArray(payload) ? payload : (payload && payload.records);
       const result = url === '/api/screening/lot'
-        ? require('./early_screening').screenLot(payload.mode, batchList)
+        ? require('./early_screening').screenLot(payload.mode, batchList, payload.profile)
         : inferenceService.predictBatch(batchList);
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(result));

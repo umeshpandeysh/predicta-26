@@ -1,17 +1,40 @@
 {
   "snapshot": {
     "positive": {
-      "PASS": 3,
-      "MONITOR": 24,
-      "REJECT": 677
+      "PASS": 1,
+      "MONITOR": 23,
+      "REJECT": 680
     },
     "negative": {
-      "PASS": 395,
-      "MONITOR": 661,
-      "REJECT": 160
+      "PASS": 349,
+      "MONITOR": 831,
+      "REJECT": 36
     }
   },
   "trajectory": {
+    "forecast_comparison": {
+      "iddq": {
+        "persistence": 26.269433749999973,
+        "linear_extrapolation": 191.11312374999983,
+        "ridge": 21.52580207823054,
+        "covered": 0.94,
+        "width": 103.55686542318486
+      },
+      "ileak": {
+        "persistence": 3.625315000000003,
+        "linear_extrapolation": 27.05378500000002,
+        "ridge": 3.1508465344706758,
+        "covered": 0.91875,
+        "width": 13.944268915566397
+      },
+      "tpd": {
+        "persistence": 4.119900000000005,
+        "linear_extrapolation": 42.742350000000016,
+        "ridge": 2.8837687949615183,
+        "covered": 0.9075,
+        "width": 12.68900998658865
+      }
+    },
     "components": 800,
     "already_failed_24h": 23,
     "flagged_means": "MONITOR or REJECT",

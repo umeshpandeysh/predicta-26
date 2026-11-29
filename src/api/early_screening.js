@@ -2,21 +2,20 @@
 const {createHash} = require('node:crypto');
 const trajectory = require('../../ml/models/early_screening/trajectory.json');
 const snapshot = require('../../ml/models/early_screening/snapshot.json');
+const peerModel = require('../../ml/models/early_screening/snapshot_peer.json');
 const {PHYSICAL_BOUNDARIES} = require('../ingestion/data_quality_gate');
+const family = require('./paired_profile');
+const {median} = family;
 const {channels, early} = trajectory;
 const limits = {iddq: 5000, ileak: 500, tpd: 250};
-const modelDigest = createHash('sha256').update(JSON.stringify([trajectory, snapshot])).digest('hex');
+const screeningVersion = 'early-screening-2';
+const modelDigest = createHash('sha256').update(JSON.stringify([screeningVersion, trajectory, snapshot, peerModel, family.profile])).digest('hex');
 
 function number(value, name) {
   if (!['number', 'string'].includes(typeof value) || String(value).trim() === '' || !Number.isFinite(Number(value))) {
     throw new Error('Missing or invalid measurement ' + name);
   }
   return Number(value);
-}
-
-function median(values) {
-  const s = [...values].sort((a, b) => a - b);
-  return (s[Math.floor((s.length-1)/2)] + s[Math.floor(s.length/2)]) / 2;
 }
 
 function reference(rows) {
@@ -39,9 +38,12 @@ function forecast(row, ref) {
   channels.forEach((c,i) => {
     const model = trajectory.forecasts[c];
     const point = Math.max(0,last[i] + model.intercept + model.coef.reduce((s,w,j) => s+w*x[j],0));
+    const ridge = Math.max(0, last[i] + model.ridge_intercept +
+      model.ridge_coef.reduce((sum, weight, j) => sum + weight * x[j], 0));
     const z = ref && ref[i].scale > 0 ? (last[i]-ref[i].center)/ref[i].scale : null;
     forecasts[c] = {measured_0h:row.values[i], measured_24h:last[i], predicted_168h:point,
       lower90:Math.max(0,point-model.radius90), upper90:point+model.radius90,
+      baselines:{persistence:last[i], linear_extrapolation:Math.max(0,last[i]+6*delta[i]), ridge},
       limit:limits[c], predicted_slope:(point-last[i])/144, safety_slope:(limits[c]-last[i])/144, lot_z:z};
     if (last[i] > limits[c]) reasons.push(c + ' exceeds its 24h limit');
     else if (point > limits[c]) reasons.push(c + ' forecast exceeds its 168h limit');
@@ -54,33 +56,63 @@ function forecast(row, ref) {
     lot_reference_status:ref ? 'WITHIN_UPLOADED_LOT' : 'INSUFFICIENT_LOT_SIZE'};
 }
 
-function scoreSnapshot(row) {
-  const contributions = snapshot.features.map(() => 0);
-  let baseline = snapshot.base;
-  const logit = snapshot.trees.reduce((sum,tree) => {
+function evaluateSnapshotModel(model, values) {
+  const contributions = model.features.map(() => 0);
+  let baseline = model.base;
+  const logit = model.trees.reduce((sum,tree) => {
     let node = tree[0];
     baseline += node.at(-1);
     while (node.length > 1) {
       const [feature,threshold,left,right,mean] = node;
-      node = tree[row.values[feature] <= threshold ? left : right];
+      node = tree[values[feature] <= threshold ? left : right];
       contributions[feature] += node.at(-1) - mean;
     }
     return sum + node[0];
-  }, snapshot.base);
-  const evidence = snapshot.features.map((feature,i) => ({feature,value:row.values[i],log_odds_contribution:contributions[i]}))
+  }, model.base);
+  const evidence = model.features.map((feature,i) => ({feature,value:values[i],log_odds_contribution:contributions[i]}))
     .sort((a,b)=>Math.abs(b.log_odds_contribution)-Math.abs(a.log_odds_contribution));
   const probability = 1/(1+Math.exp(-logit));
-  const disposition = probability < snapshot.pass_below ? 'PASS' : probability > snapshot.reject_above ? 'REJECT' : 'MONITOR';
-  return {component_id:row.component_id, lot_id:row.lot_id, disposition, probability,
-    baseline_log_odds:baseline, path_evidence:evidence,
-    thresholds:{pass_below:snapshot.pass_below,reject_above:snapshot.reject_above},
-    reasons:['Composite ATE defect score compared with thresholds calibrated on reserved lots']};
+  const disposition = probability < model.pass_below ? 'PASS' : probability > model.reject_above ? 'REJECT' : 'MONITOR';
+  return {disposition, probability, baseline_log_odds:baseline, path_evidence:evidence,
+    thresholds:{pass_below:model.pass_below,reject_above:model.reject_above}};
 }
 
-function screenLot(mode, records) {
+function snapshotReference(group) {
+  if (group.length < peerModel.min_group) return null;
+  return snapshot.features.map((_, i) => {
+    const values = group.map(row => row.values[i]);
+    const center = median(values);
+    const scale = median(values.map(v => Math.abs(v - center))) + peerModel.scale_floor[i];
+    return {center, scale};
+  });
+}
+
+function scoreSnapshot(row, groupSize, ref, policy) {
+  const single = evaluateSnapshotModel(snapshot, row.values);
+  const result = {component_id:row.component_id, lot_id:row.lot_id, lot_reference_size:groupSize};
+  if (!ref) return {...result, ...single, model_path:'single_snapshot',
+    reasons:['Single-device classifier used because fewer than '+peerModel.min_group+' readings share this lot and checkpoint.']};
+  const deviations = row.values.map((v,i) => v-ref[i].center);
+  const scaled = deviations.map((v,i) => v/ref[i].scale);
+  const peer = evaluateSnapshotModel(peerModel, [...row.values,...deviations,...scaled]);
+  const other = peer.path_evidence.splice(12);
+  peer.remaining_log_odds_contribution = other.reduce((sum,item)=>sum+item.log_odds_contribution,0);
+  const conflict = peer.disposition === 'PASS' && (single.disposition === 'REJECT' || (policy === 'conservative' && single.disposition === 'MONITOR'));
+  return {...result, ...peer, disposition:conflict ? 'MONITOR' : peer.disposition, model_path:'lot_checkpoint',
+    single_disposition:single.disposition,
+    reasons:[conflict ? 'Lot model passed a device flagged by the single-device model. Inspect the disagreement.' :
+      'Compared with the median and dispersion of the same lot at this checkpoint.']};
+}
+
+function screenLot(mode, records, profile) {
   if (!['trajectory','snapshot'].includes(mode)) throw new Error('Choose trajectory or snapshot screening');
   if (!Array.isArray(records) || !records.length || records.length > 1000) throw new Error('Supply 1 to 1000 components per upload');
   const paired = mode === 'trajectory';
+  profile = profile === undefined ? (paired ? 'predicta' : 'conservative') : profile;
+  if (!(paired ? ['predicta','aether_synthetic'] : ['conservative','reduced_review']).includes(profile)) {
+    throw new Error('Invalid profile for '+mode+' screening');
+  }
+  const externalFamily = profile === 'aether_synthetic';
   const fields = paired ? early : snapshot.features;
   const allowed = new Set(['component_id','lot_id',...fields,...(paired ? [] : ['burn_in_hour'])]);
   const lots = new Map();
@@ -97,8 +129,9 @@ function screenLot(mode, records) {
       const key = JSON.stringify(ids);
       if (seen.has(key)) throw new Error('Repeated component within lot');
       seen.add(key);
+      let hour;
       if (!paired) {
-        const hour = number(r.burn_in_hour,'burn_in_hour');
+        hour = number(r.burn_in_hour,'burn_in_hour');
         if (hour < 0 || hour > 24) throw new Error('Screening requires a 0–24h observation');
       }
       const values = fields.map(k => {
@@ -107,25 +140,45 @@ function screenLot(mode, records) {
         if (v < range.min || v > range.max) throw new Error('Out-of-range reading for ' + k);
         return v;
       });
-      const row = {component_id,lot_id,values};
-      if (!lots.has(lot_id)) lots.set(lot_id,[]);
-      lots.get(lot_id).push(row);
+      const group = paired ? lot_id : JSON.stringify([lot_id, hour]);
+      const row = {component_id,lot_id,values,group};
+      if (!lots.has(group)) lots.set(group,[]);
+      lots.get(group).push(row);
       return row;
     } catch(err) { throw new Error('Row ' + (i+2) + ': ' + err.message); }
   });
-  const refs = new Map(paired ? [...lots].map(([id,group]) => [id,reference(group)]) : []);
-  const results = rows.map(r => paired ? forecast({...r,lot_size:lots.get(r.lot_id).length},refs.get(r.lot_id)) : scoreSnapshot(r));
+  const buildReference = externalFamily ? family.reference : paired ? reference : snapshotReference;
+  const refs = new Map([...lots].map(([id, group]) => [id, buildReference(group)]));
+  const results = rows.map(row => {
+    const size = lots.get(row.group).length;
+    const ref = refs.get(row.group);
+    if (externalFamily) return family.score(row,ref,size);
+    return paired ? forecast({...row, lot_size:size}, ref) : scoreSnapshot(row, size, ref, profile);
+  });
   const counts = {PASS:0,MONITOR:0,REJECT:0};
   for (const r of results) counts[r.disposition]++;
-  const receipt = createHash('sha256').update(JSON.stringify([modelDigest,mode,records,results])).digest('hex');
-  return {mode,model_sha256:modelDigest,receipt,counts,results};
+  const outsideTrainingRange = [];
+  if (paired) {
+    const fitted = externalFamily ? family.profile : trajectory;
+    for (const [lot, group] of lots) {
+      const outside = early.filter((_,i) => {
+        const typical = median(group.map(r=>r.values[i]));
+        return typical < fitted.support_min[i] || typical > fitted.support_max[i];
+      });
+      if (outside.length) outsideTrainingRange.push({lot_id:lot, fields:outside});
+    }
+  }
+  const receipt = createHash('sha256').update(JSON.stringify([modelDigest,mode,profile,records,results])).digest('hex');
+  const revision = process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || '';
+  return {mode,profile,outside_training_range:outsideTrainingRange,screening_version:screeningVersion, model_sha256:modelDigest,
+    source_commit:/^[a-f0-9]{40}$/i.test(revision) ? revision : null, receipt,counts,results};
 }
 module.exports = {screenLot};
 
 if (require.main === module) {
   try {
     const payload = JSON.parse(require('node:fs').readFileSync(0,'utf8'));
-    process.stdout.write(JSON.stringify(screenLot(payload.mode,payload.records)));
+    process.stdout.write(JSON.stringify(screenLot(payload.mode,payload.records,payload.profile)));
   } catch (error) {
     process.stderr.write(error.message);
     process.exitCode = 2;

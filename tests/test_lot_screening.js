@@ -27,6 +27,32 @@ const [prediction]=screenLot('snapshot',[row]).results;
 const logit=prediction.path_evidence.reduce((s,e)=>s+e.log_odds_contribution,prediction.baseline_log_odds);
 assert.ok(Math.abs(1/(1+Math.exp(-logit))-prediction.probability)<1e-12);
 assert.throws(()=>screenLot('snapshot',[{...row,burn_in_hour:96}]),/0–24h/);
+const peers = Array.from({length:32}, (_,i) => ({...row,component_id:'P'+i}));
+const group = screenLot('snapshot',peers);
+assert.equal(group.results[0].model_path,'lot_checkpoint');
+assert.equal(group.results[0].lot_reference_size,32);
+const explanation = group.results[0];
+const peerLogit = explanation.path_evidence.reduce((s,e)=>s+e.log_odds_contribution,
+  explanation.baseline_log_odds+explanation.remaining_log_odds_contribution);
+assert.ok(Math.abs(1/(1+Math.exp(-peerLogit))-explanation.probability)<1e-12);
+assert.equal(screenLot('snapshot',peers.map((r,i)=>({...r,burn_in_hour:i%2?24:0}))).results[0].model_path,'single_snapshot');
+assert.notEqual(group.receipt,screenLot('snapshot',peers,'reduced_review').receipt);
+assert.deepEqual(screenLot('trajectory',early,'predicta').counts,run.counts);
+assert.throws(()=>screenLot('trajectory',early,'typo'),/Invalid profile/);
+assert.throws(()=>screenLot('trajectory',early.slice(0,7),'aether_synthetic'),/at least 8/);
+const other = Array.from({length:12},(_,i)=>({component_id:'E'+i,lot_id:'S',iddq_0h:10+i*.1,
+  iddq_24h:10.2+i*.1,ileak_0h:8,ileak_24h:8.3,tpd_0h:5,tpd_24h:5.1}));
+const specialised=screenLot('trajectory',other,'aether_synthetic');
+const shifted=screenLot('trajectory',other);
+assert.deepEqual(shifted.outside_training_range.map(r=>r.lot_id),['S']);
+assert.equal(specialised.outside_training_range.length,0);
+const ordered=screenLot('trajectory',[...other].reverse(),'aether_synthetic');
+assert.deepEqual(ordered.results.reverse(),specialised.results);
+const checked=compareOutcomes(specialised,other.map(r=>({lot_id:r.lot_id,component_id:r.component_id,
+  iddq_168h:12,ileak_168h:9,tpd_168h:6,is_defective:'False'})));
+assert.equal(checked.FP+checked.TN,12);
+assert.ok(Number.isFinite(checked.forecast_comparison.iddq.ridge));
+assert.throws(()=>compareOutcomes(specialised,other.map(r=>({...r,iddq_168h:12,ileak_168h:9,tpd_168h:6}))),/is_defective/);
 const service=require('../src/api/inference');
 const before=service.totalAnalysesPerformed;
 const test={...row,equipment_id:'EQP-101',test_id:'ATOMIC-VALID',trace_id:'ATOMIC-TRACE'};

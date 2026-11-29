@@ -724,15 +724,18 @@
               <span>Quick Test Batches:</span>
               <button class="btn btn-sm btn-outline" onclick="window.downloadSampleCSV()" style="margin-left:8px; font-size:12.5px;">📥 Download Sample CSV</button>
               <button class="btn btn-sm btn-outline" onclick="window.loadBenchmarkCSV('LOT-SYN-048')" style="margin-left:6px; font-size:12.5px;">⚡ Load Benchmark Lot 048</button>
+              <button class="btn btn-sm btn-outline" onclick="window.loadAetherCSV()">Load AETHER synthetic lot 01</button>
             </div>
           </div>
 
+          <label id="screening-profile-controls" hidden>Screening profile <select id="screening-profile"></select></label>
           <p id="screening-status" role="status" aria-live="polite"></p>
           <div id="screening-results-actions" hidden>
             <button class="btn btn-outline" id="export-screening">Download predictions and evidence</button>
             <span id="truth-controls"><label>Compare outcome CSV <input id="truth-input" type="file" accept=".csv"></label>
             <button class="btn btn-outline" id="benchmark-truth">Reveal benchmark outcomes</button></span>
             <p id="screening-eval" role="status"></p>
+            <div id="forecast-scorecard" style="overflow-x:auto"></div>
           </div>
           <div class="card" id="csv-preview-card" style="display:none; background:#FFFFFF; border:1px solid #D8E5EF; padding:20px; border-radius:8px; margin-bottom:20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">

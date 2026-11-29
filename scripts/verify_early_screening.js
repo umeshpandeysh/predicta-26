@@ -18,16 +18,20 @@ const snapshot = {positive:{PASS:0,MONITOR:0,REJECT:0},negative:{PASS:0,MONITOR:
 for (const row of parseCsv(read('ml/data/processed/test.csv'))) {
   if (Number(row.burn_in_hour)>=0 && Number(row.burn_in_hour)<=24) group(row.lot_id,row);
 }
+const reduced = structuredClone(snapshot);
 for (const rows of groups.values()) {
   const input=rows.map(r=>({lot_id:r.lot_id,component_id:r.test_id,burn_in_hour:r.burn_in_hour,
     ...Object.fromEntries(features.map(f=>[f,r[f]]))}));
-  const {results} = screenLot('snapshot',input);
-  results.forEach((r,i)=>{
+  for (const [profile, counts] of [['conservative',snapshot],['reduced_review',reduced]]) {
+    const {results} = screenLot('snapshot',input,profile);
+    results.forEach((r,i)=>{
     const t=rows[i];
-    snapshot[t.result==='FAIL' || t.is_latent==='1' || t.defect_type!=='NORMAL' ? 'positive':'negative'][r.disposition]++;
-  });
+    counts[t.result==='FAIL' || t.is_latent==='1' || t.defect_type!=='NORMAL' ? 'positive':'negative'][r.disposition]++;
+    });
+  }
 }
 assert.deepEqual(snapshot,validation.snapshot.test);
+assert.deepEqual(reduced,validation.snapshot.reduced_review_test);
 groups.clear();
 const isGenerated = process.argv.includes('--v2');
 const sourcePath = isGenerated

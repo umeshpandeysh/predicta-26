@@ -1,0 +1,34 @@
+{
+  "seed": 1739886630,
+  "source_commit": "a5b8e30d35b5e9b244791b5266a1e955a5a0a962",
+  "lots": 24,
+  "n": 4805,
+  "model_sha256": "08647ee591953a3f58160d66fbb917d26d3e911ab1d169a487108780aaefa0de",
+  "data_sha256": "bfbf7d1a380bcbdb5c8871e52a9f6dca704cb0dbd66a86e2cc1e70976fa52293",
+  "result": {
+    "TP": 385,
+    "FP": 58,
+    "TN": 4362,
+    "FN": 0,
+    "dispositions": {
+      "MONITOR": {
+        "healthy": 6,
+        "defective": 0
+      },
+      "PASS": {
+        "healthy": 4362,
+        "defective": 0
+      },
+      "REJECT": {
+        "healthy": 52,
+        "defective": 385
+      }
+    },
+    "mae": {
+      "iddq": 0.35178492803619116,
+      "ileak": 0.25225103556301437,
+      "tpd": 0.048496620609884515
+    },
+    "missed_by_type": {}
+  }
+}
