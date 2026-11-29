@@ -30,7 +30,7 @@ The early CSV models are separate from the version 4 manual qualification classi
 
 The early CSV and outcomes CSV under `examples/screening/` show the column formats. The scoring API accepts `POST /api/screening/lot` with `mode` set to `trajectory` or `snapshot` and a `records` array. Both the Node endpoint and the FastAPI endpoint use the same Node scorer. Each snapshot also needs `burn_in_hour`, `component_id` and `lot_id`. Scoring rejects future checkpoints and label columns.
 
-Run `npm run test:screening` to reproduce the runtime counts. Run `npm run test:screening:browser` with Chrome installed or `BROWSER_PATH` set. To refit the early models, run `OMP_NUM_THREADS=1 PYTHONPATH=. python ml/training/train_early_screening.py`. Training, tuning, calibration and evaluation use separate lots. The v1 trajectories are archived. `python scripts/generate_synthetic_data.py` produces a new seeded v2 dataset with checkpoint failure labels in `data/synthetic/generated/`.
+Run `npm run test:screening` to reproduce the runtime counts. Run `npm run test:screening:browser` using the pinned Linux headless browser, or set `BROWSER_PATH` to an installed Chrome or Edge executable. To refit the early models, run `OMP_NUM_THREADS=1 PYTHONPATH=. python ml/training/train_early_screening.py`. Training, tuning, calibration and evaluation use separate lots. The v1 trajectories are archived. `python scripts/generate_synthetic_data.py` produces a new seeded v2 dataset with checkpoint failure labels in `data/synthetic/generated/`. Run `node scripts/verify_early_screening.js --v2` to check the fresh 5,000-die result. Of 96 eligible latent failures, 95 were flagged and one timing-offset defect passed. Nine of 4,754 eligible healthy dies were flagged.
 
 ## Why PREDICTA?
 

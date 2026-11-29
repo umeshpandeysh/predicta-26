@@ -20,27 +20,12 @@ process.env.ALLOW_IN_MEMORY_DEMO = 'true';
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const puppeteer = require('puppeteer-core');
+const {launchTestBrowser} = require('./launch_test_browser');
 const { createJwtToken } = require('../src/api/auth');
 
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 const STATIC_PORT = 3000;
 const API_PORT = 8000;
-
-// Find installed Chrome or Edge executable on Windows
-function findBrowserPath() {
-  const candidates = [
-    process.env.BROWSER_PATH, "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
-  ];
-  const found = candidates.find(p => p && fs.existsSync(p));
-  if (!found) {
-    throw new Error('No supported browser executable (Chrome/Edge) found for real browser E2E execution.');
-  }
-  return found;
-}
 
 // Static HTTP server for dashboard files
 function startStaticServer(port) {
@@ -97,9 +82,6 @@ async function runRealBrowserE2ESuite() {
   console.log('PREDICTA-26 — MASTER REAL BROWSER DASHBOARD E2E TEST SUITE');
   console.log('=========================================================================');
 
-  const browserPath = findBrowserPath();
-  console.log(`[Browser Engine] Located executable: ${browserPath}`);
-
   // 1. Start Servers
   console.log(`[HTTP Server] Starting static frontend server on port ${STATIC_PORT}...`);
   const staticServer = await startStaticServer(STATIC_PORT);
@@ -109,17 +91,7 @@ async function runRealBrowserE2ESuite() {
 
   // 2. Launch Puppeteer Headless Browser
   console.log('[Puppeteer] Launching headless browser...');
-  const browser = await puppeteer.launch({
-    executablePath: browserPath,
-    headless: true,
-    pipe: true,
-    args: [
-      '--no-sandbox',
-      '--disable-setuid-sandbox',
-      '--disable-dev-shm-usage',
-      '--no-zygote', '--single-process'
-    ]
-  });
+  const browser = await launchTestBrowser();
 
   const page = await browser.newPage();
   page.on('pageerror', error => console.error('Dashboard error:',error.message));

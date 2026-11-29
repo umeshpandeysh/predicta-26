@@ -1,0 +1,22 @@
+{
+  "dataset_sha256": "d292172ae62e02e51d0813400ecde1304f7960422f434aa083c7607d712dd20a",
+  "trajectory": {
+    "components": 5000,
+    "already_failed_24h": 150,
+    "flagged_means": "MONITOR or REJECT",
+    "TP": 95,
+    "FP": 9,
+    "TN": 4745,
+    "FN": 1,
+    "mae": {
+      "iddq": 21.79726457878318,
+      "ileak": 3.1220220834892483,
+      "tpd": 2.7664506874222066
+    }
+  },
+  "trajectory_dispositions": {
+    "PASS": 4746,
+    "MONITOR": 13,
+    "REJECT": 241
+  }
+}

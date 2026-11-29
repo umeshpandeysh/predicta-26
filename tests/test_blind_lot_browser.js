@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const puppeteer = require('puppeteer-core');
+const {launchTestBrowser} = require('./launch_test_browser');
 process.env.NODE_ENV = 'test';
 process.env.ALLOW_IN_MEMORY_DEMO = 'true';
 const {handleApiRequest} = require('../src/api/server');
@@ -21,8 +21,7 @@ async function main() {
   const base='http://127.0.0.1:'+server.address().port;
   let browser;
   try {
-    const executablePath=[process.env.BROWSER_PATH,'/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>p && fs.existsSync(p));
-    browser=await puppeteer.launch({executablePath,headless:true,pipe:true,args:['--no-sandbox','--disable-dev-shm-usage','--no-zygote','--single-process']});
+    browser = await launchTestBrowser();
     const page=await browser.newPage();
     const calls=[];
     await page.setRequestInterception(true);

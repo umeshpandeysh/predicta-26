@@ -29,10 +29,16 @@ for (const rows of groups.values()) {
 }
 assert.deepEqual(snapshot,validation.snapshot.test);
 groups.clear();
+const isGenerated = process.argv.includes('--v2');
+const sourcePath = isGenerated
+  ? 'data/synthetic/generated/semiconductor_synthetic_v2_full.csv'
+  : 'data/synthetic/semiconductor_synthetic_full.csv';
+const source = read(sourcePath);
 const allowed=new Set(require('../ml/data/split_manifest.json').lots.test);
 const chips=new Map();
-for (const row of parseCsv(read('data/synthetic/semiconductor_synthetic_full.csv'))) {
-  if (!allowed.has(row.lot_id)) continue;
+for (const row of parseCsv(source)) {
+  if (!isGenerated && !allowed.has(row.lot_id)) continue;
+  if (isGenerated) assert.equal(row.generation_version,'0.2');
   if (!chips.has(row.component_id)) chips.set(row.component_id,{});
   chips.get(row.component_id)[row.burn_in_hour]=row;
 }
@@ -53,10 +59,15 @@ for (const [component_id,h] of chips) {
 }
 const results=[...groups.values()].flatMap(rows=>screenLot('trajectory',rows).results);
 const trajectory=compareOutcomes({mode:'trajectory',results},outcomes);
-for (const c of keys) assert.ok(Math.abs(trajectory.mae[c]-validation.trajectory.forecasts[c].test_mae)<1e-8);
+if (!isGenerated) {
+  for (const c of keys) assert.ok(Math.abs(trajectory.mae[c]-validation.trajectory.forecasts[c].test_mae)<1e-8);
+}
 const counts={};
 for (const r of results) counts[r.disposition]=(counts[r.disposition]||0)+1;
-const report={snapshot,trajectory,trajectory_dispositions:counts};
-if (process.argv.includes('--write')) fs.writeFileSync(root+'/ml/models/early_screening/runtime_validation.json',JSON.stringify(report,null,2)+'\n');
-else assert.deepEqual(report,require('../ml/models/early_screening/runtime_validation.json'));
+const report = isGenerated
+  ? {dataset_sha256:require('node:crypto').createHash('sha256').update(source).digest('hex'),trajectory,trajectory_dispositions:counts}
+  : {snapshot,trajectory,trajectory_dispositions:counts};
+const output = root + '/ml/models/early_screening/' + (isGenerated ? 'generated_v2_validation.json' : 'runtime_validation.json');
+if (process.argv.includes('--write')) fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n');
+else assert.deepEqual(report,JSON.parse(fs.readFileSync(output,'utf8')));
 console.log(JSON.stringify(report,null,2));

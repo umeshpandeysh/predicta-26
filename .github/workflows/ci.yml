@@ -56,6 +56,12 @@ jobs:
       - name: Run authoritative production certification
         run: npm run certify:production
 
+      - name: Verify extended workflows and frozen models on freshly generated trajectories
+        run: |
+          npm run test:extended
+          python scripts/generate_synthetic_data.py
+          node scripts/verify_early_screening.js --v2
+
       - name: Exercise blind CSV and manual screening in Chrome
         run: npm run test:screening:browser
 

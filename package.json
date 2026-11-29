@@ -71,6 +71,7 @@
   },
   "homepage": "https://github.com/umeshpandeysh/predicta-26#readme",
   "devDependencies": {
+    "@sparticuz/chromium": "158.0.0",
     "puppeteer-core": "^24.43.1"
   }
 }

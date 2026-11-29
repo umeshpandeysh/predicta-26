@@ -1740,8 +1740,14 @@ class PredictaInferenceServiceJS {
     const tests = new Set(), traces = new Set();
     const results = batch.map(record => {
       const res = this.predictSingle(record, true);
-      if (tests.has(res.test_id) || traces.has(res.trace_id)) throw new Error("Duplicate test or trace identifier in batch");
-      tests.add(res.test_id); traces.add(res.trace_id);
+      if (traces.has(res.trace_id)) throw new Error("Duplicate trace identifier in batch");
+      // A retest can share the equipment's test ID. The trace identifies each run.
+      if (tests.has(res.test_id)) {
+        res.telemetry_quality = "DEGRADED";
+        res.quality_warnings = [...(res.quality_warnings || []), "Repeated test ID in batch"];
+      }
+      tests.add(res.test_id);
+      traces.add(res.trace_id);
       return res;
     });
     results.forEach(r => this.commitPrediction(r));
