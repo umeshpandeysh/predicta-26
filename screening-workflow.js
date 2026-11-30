@@ -48,10 +48,16 @@
       expected.delete(key);
       for (const c of Object.keys(errors)) {
         const raw = row[c+'_168h'];
-        if (raw === undefined || raw === '' || !Number.isFinite(Number(raw)) || Number(raw)<0) throw new Error('Invalid 168h reading for ' + c);
+        if (!['string','number'].includes(typeof raw) || String(raw).trim()==='' || !Number.isFinite(Number(raw)) || Number(raw)<0) throw new Error('Invalid 168h reading for ' + c);
         const actual = Number(raw), f = r.forecasts[c], stats = comparisons[c];
         errors[c] += Math.abs(f.predicted_168h-actual);
-        for (const name of ['persistence','linear_extrapolation','ridge']) stats[name] += Math.abs(f.baselines[name]-actual);
+        // Earlier receipts have the measured checkpoints but carry no fitted ridge prediction.
+        const baselines = f.baselines || {persistence:f.measured_24h,
+          linear_extrapolation:Math.max(0,7*f.measured_24h-6*f.measured_0h)};
+        for (const name of ['persistence','linear_extrapolation','ridge']) {
+          if (!Number.isFinite(baselines[name])) stats[name]=null;
+          else if (stats[name]!==null) stats[name]+=Math.abs(baselines[name]-actual);
+        }
         stats.covered += Number(f.lower90 <= actual && actual <= f.upper90);
         stats.width += f.upper90-f.lower90;
       }
@@ -74,7 +80,7 @@
     if (expected.size) throw new Error('Missing outcomes for ' + expected.size + ' screened devices');
     for (const c of Object.keys(errors)) errors[c] /= truth.length;
     for (const stats of Object.values(comparisons)) {
-      for (const name of Object.keys(stats)) stats[name] /= truth.length;
+      for (const name of Object.keys(stats)) if (stats[name]!==null) stats[name] /= truth.length;
     }
     return {forecast_comparison:comparisons,components:truth.length,already_failed_24h:earlyFailures,flagged_means:'MONITOR or REJECT',...counts,mae:errors};
   }
@@ -172,7 +178,7 @@
       for (const [c,label] of [['iddq','IDDQ (µA)'],['ileak','Leakage (µA)'],['tpd','Delay (ns)']]) {
         const f=m.forecast_comparison[c], row=tbody.insertRow();
         for (const value of [label,m.mae[c].toFixed(3),f.persistence.toFixed(3),f.linear_extrapolation.toFixed(3),
-          f.ridge.toFixed(3),(100*f.covered).toFixed(1)+'%',f.width.toFixed(3)]) row.insertCell().textContent=value;
+          f.ridge===null ? 'Unavailable' : f.ridge.toFixed(3),(100*f.covered).toFixed(1)+'%',f.width.toFixed(3)]) row.insertCell().textContent=value;
       }
       byId('forecast-scorecard').replaceChildren(grid);
       byId('screening-eval').textContent='Compared '+m.components+' outcomes. '+(saved.profile==='aether_synthetic' ? 'Labelled devices: ' : m.already_failed_24h+' already failed at 24h. Eligible dies: ')+m.TP+' defects flagged, '+m.FN+' escaped, '+m.FP+' healthy flagged, '+m.TN+' healthy passed. MAE: IDDQ '+m.mae.iddq.toFixed(2)+' µA, leakage '+m.mae.ileak.toFixed(2)+' µA, delay '+m.mae.tpd.toFixed(2)+' ns.';
