@@ -93,3 +93,6 @@ PRE_TYPOGRAPHY_CONFIRMED/
 backup_*
 build_clean_frontend.py
 reports/
+
+# Regenerated versioned synthetic data
+/data/synthetic/generated/

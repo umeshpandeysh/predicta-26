@@ -707,7 +707,7 @@
 
         <!-- ─── WORKFLOW A: CSV BATCH SCREENING ─────────────────────── -->
         <div id="screening-view-csv" style="display:none;">
-          <div class="card upload-dropzone" id="csv-upload-zone" style="background:#FFFFFF; border:2px dashed #93C5FD; padding:32px 20px; text-align:center; border-radius:8px; margin-bottom:20px; cursor:pointer;" onclick="document.getElementById('csv-file-input').click()">
+          <div class="card upload-dropzone" id="csv-upload-zone" style="background:#FFFFFF; border:2px dashed #93C5FD; padding:32px 20px; text-align:center; border-radius:8px; margin-bottom:20px; cursor:pointer;">
             <input type="file" id="csv-file-input" accept=".csv" style="display:none;" onchange="window.handleCsvFileSelect(event)">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#1976B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin:0 auto 10px auto; display:block;">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -715,7 +715,7 @@
               <line x1="12" y1="8" x2="12" y2="15"></line>
             </svg>
             <div style="font-size:15.5px; font-weight:700; color:#123B63; margin-bottom:4px;">Drag &amp; Drop Telemetry CSV File Here</div>
-            <div style="font-size:13.5px; color:#64748B; margin-bottom:14px;">Supports standard 8-parameter ATE qualification schemas up to 50,000 rows.</div>
+            <div style="font-size:13.5px; color:#64748B; margin-bottom:14px;">Upload up to 1,000 components. Supply paired 0h and 24h readings for IDDQ (µA), leakage (µA) and delay (ns), or 16 measured ATE channels and burn_in_hour. Include lot_id and component_id.</div>
             <div style="display:inline-flex; gap:10px;">
               <button class="btn btn-primary" onclick="document.getElementById('csv-file-input').click()" style="font-size:13.5px; font-weight:600; padding:8px 20px;">Browse Local Files</button>
             </div>
@@ -724,9 +724,19 @@
               <span>Quick Test Batches:</span>
               <button class="btn btn-sm btn-outline" onclick="window.downloadSampleCSV()" style="margin-left:8px; font-size:12.5px;">📥 Download Sample CSV</button>
               <button class="btn btn-sm btn-outline" onclick="window.loadBenchmarkCSV('LOT-SYN-048')" style="margin-left:6px; font-size:12.5px;">⚡ Load Benchmark Lot 048</button>
+              <button class="btn btn-sm btn-outline" onclick="window.loadAetherCSV()">Load AETHER synthetic lot 01</button>
             </div>
           </div>
 
+          <label id="screening-profile-controls" hidden>Screening profile <select id="screening-profile"></select></label>
+          <p id="screening-status" role="status" aria-live="polite"></p>
+          <div id="screening-results-actions" hidden>
+            <button class="btn btn-outline" id="export-screening">Download predictions and evidence</button>
+            <span id="truth-controls"><label>Compare outcome CSV <input id="truth-input" type="file" accept=".csv"></label>
+            <button class="btn btn-outline" id="benchmark-truth">Reveal benchmark outcomes</button></span>
+            <p id="screening-eval" role="status"></p>
+            <div id="forecast-scorecard" style="overflow-x:auto"></div>
+          </div>
           <div class="card" id="csv-preview-card" style="display:none; background:#FFFFFF; border:1px solid #D8E5EF; padding:20px; border-radius:8px; margin-bottom:20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
               <div>
@@ -771,7 +781,7 @@
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid #D8E5EF; padding-bottom:12px;">
               <div>
                 <h3 style="font-size:16.5px; font-weight:800; color:#123B63; margin:0; text-transform:uppercase; letter-spacing:0.5px;">Parametric Input Console</h3>
-                <div style="font-size:13px; color:#64748B; margin-top:2px;">Select component and supply 8 electrical qualification telemetry channels.</div>
+                <div style="font-size:13px; color:#64748B; margin-top:2px;">Enter the measured ATE channels and the burn-in checkpoint.</div>
               </div>
               <div style="display:flex; align-items:center; gap:8px;">
                 <button type="button" class="btn btn-outline btn-sm" id="btn-adm-clear-form" onclick="window.resetAdminQualificationWorkflow()" style="font-size:12.5px; padding:5px 10px;" title="Reset all input fields to empty">
@@ -789,41 +799,17 @@
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;">
                 <div>
                   <label for="adm-in-comp-id" style="display:block; font-size:13px; font-weight:700; color:#123B63; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.5px;">Component UID</label>
-                  <select id="adm-in-comp-id" class="form-control" style="font-family:var(--font-mono); font-size:14px; font-weight:600; width:100%; height:38px; padding:4px 10px; border:1px solid #CBD5E1; border-radius:4px; background:#FFFFFF; color:#1E293B;" onchange="window.handleComponentSelectionChange(this.value)">
-                    <option value="">Select Component UID</option>
-                    <option value="DIE-R00C00">DIE-R00C00</option>
-                    <option value="DIE-R15C15">DIE-R15C15</option>
-                    <option value="DIE-R20C20">DIE-R20C20</option>
-                    <option value="DIE-R25C10">DIE-R25C10</option>
-                    <option value="DIE-R30C30">DIE-R30C30</option>
-                    <option value="DIE-R05C40">DIE-R05C40</option>
-                    <option value="DIE-R12C28">DIE-R12C28</option>
-                    <option value="DIE-R45C15">DIE-R45C15</option>
-                    <option value="DIE-R50C50">DIE-R50C50</option>
-                    <option value="DIE-R08C18">DIE-R08C18</option>
-                    <option value="DIE-R35C35">DIE-R35C35</option>
-                    <option value="DIE-R22C14">DIE-R22C14</option>
-                  </select>
+                  <input type="text" id="adm-in-comp-id" class="form-control" style="font-family:var(--font-mono); font-size:14px; font-weight:600; width:100%; height:38px; padding:4px 10px; border:1px solid #CBD5E1; border-radius:4px; background:#FFFFFF; color:#1E293B;" onchange="window.handleComponentSelectionChange(this.value)" maxlength="128" placeholder="Enter identifier">
                 </div>
                 <div>
                   <label for="adm-in-lot-id" style="display:block; font-size:13px; font-weight:700; color:#123B63; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.5px;">Lot Identifier</label>
-                  <select id="adm-in-lot-id" class="form-control" style="font-family:var(--font-mono); font-size:14px; font-weight:600; width:100%; height:38px; padding:4px 10px; border:1px solid #CBD5E1; border-radius:4px; background:#FFFFFF; color:#1E293B;">
-                    <option value="">Select Lot Identifier</option>
-                    <option value="LOT-SYN-043">LOT-SYN-043</option>
-                    <option value="LOT-SYN-044">LOT-SYN-044</option>
-                    <option value="LOT-SYN-045">LOT-SYN-045</option>
-                    <option value="LOT-SYN-046">LOT-SYN-046</option>
-                    <option value="LOT-SYN-047">LOT-SYN-047</option>
-                    <option value="LOT-SYN-048">LOT-SYN-048</option>
-                    <option value="LOT-SYN-049">LOT-SYN-049</option>
-                    <option value="LOT-SYN-050">LOT-SYN-050</option>
-                  </select>
+                  <input type="text" id="adm-in-lot-id" class="form-control" style="font-family:var(--font-mono); font-size:14px; font-weight:600; width:100%; height:38px; padding:4px 10px; border:1px solid #CBD5E1; border-radius:4px; background:#FFFFFF; color:#1E293B;" maxlength="128" placeholder="Enter identifier">
                 </div>
               </div>
 
               <!-- Telemetry Subheading -->
               <div style="font-size:12.5px; font-weight:700; color:#64748B; text-transform:uppercase; letter-spacing:0.5px; margin:14px 0 10px 0; border-top:1px dashed #D8E5EF; padding-top:10px;">
-                Parametric Telemetry (8 Channels)
+                Measured ATE telemetry
               </div>
 
               <!-- Row 2: Operating Conditions (4 Columns) -->
@@ -840,9 +826,20 @@
                   <label style="display:block; font-size:12.5px; font-weight:600; color:#475569; margin-bottom:3px;">3. Clock Frequency (MHz)</label>
                   <input type="number" step="1" id="adm-in-freq" class="form-control" value="" placeholder="e.g. 2500" required style="font-family:var(--font-mono); font-size:13.5px; width:100%; height:36px;">
                 </div>
+                <div class="form-group"><label for="adm-measured-output_voltage">Output voltage (V)</label><input type="number" step="any" class="form-control" required id="adm-measured-output_voltage"></div>
+                <div class="form-group"><label for="adm-measured-current">Drive current (mA)</label><input type="number" step="any" class="form-control" required id="adm-measured-current"></div>
+                <div class="form-group"><label for="adm-measured-resistance">Channel resistance (Ω)</label><input type="number" step="any" class="form-control" required id="adm-measured-resistance"></div>
+                <div class="form-group"><label for="adm-measured-capacitance">Capacitance (pF)</label><input type="number" step="any" class="form-control" required id="adm-measured-capacitance"></div>
+                <div class="form-group"><label for="adm-measured-threshold_voltage">Threshold voltage (V)</label><input type="number" step="any" class="form-control" required id="adm-measured-threshold_voltage"></div>
+                <div class="form-group"><label for="adm-measured-setup_time">Setup time (ns)</label><input type="number" step="any" class="form-control" required id="adm-measured-setup_time"></div>
+                <div class="form-group"><label for="adm-measured-hold_time">Hold time (ns)</label><input type="number" step="any" class="form-control" required id="adm-measured-hold_time"></div>
+                <div class="form-group"><label for="adm-measured-timing_margin">Timing margin (ns)</label><input type="number" step="any" class="form-control" required id="adm-measured-timing_margin"></div>
+                <div class="form-group"><label for="adm-measured-total_power">Total power (mW)</label><input type="number" step="any" class="form-control" required id="adm-measured-total_power"></div>
                 <div>
                   <label style="display:block; font-size:12.5px; font-weight:600; color:#475569; margin-bottom:3px;">4. Burn-in Duration (h)</label>
-                  <input type="number" step="1" id="adm-in-duration" class="form-control" value="" placeholder="e.g. 24" required style="font-family:var(--font-mono); font-size:13.5px; width:100%; height:36px;">
+                  <input type="number" min="0" max="24" step="any" id="adm-in-duration" class="form-control" value="" placeholder="e.g. 24" required style="font-family:var(--font-mono); font-size:13.5px; width:100%; height:36px;">
+                  <label for="adm-ate-duration">ATE measurement duration (ms)</label>
+                  <input type="number" min="0.1" max="1000" step="any" id="adm-ate-duration" required class="form-control">
                 </div>
               </div>
 
@@ -850,7 +847,7 @@
               <div class="telemetry-grid-4col" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; margin-bottom:18px;">
                 <div>
                   <label style="display:block; font-size:12.5px; font-weight:600; color:#475569; margin-bottom:3px;">5. IDDQ Standby (µA)</label>
-                  <input type="number" step="0.1" id="adm-in-iddq" class="form-control" value="" placeholder="e.g. 10.7" required style="font-family:var(--font-mono); font-size:13.5px; width:100%; height:36px;">
+                  <input type="number" step="0.1" id="adm-in-iddq" class="form-control" value="" placeholder="e.g. 10.7" style="font-family:var(--font-mono); font-size:13.5px; width:100%; height:36px;">
                 </div>
                 <div>
                   <label style="display:block; font-size:12.5px; font-weight:600; color:#475569; margin-bottom:3px;">6. Gate Leakage Current (µA)</label>
@@ -867,10 +864,16 @@
               </div>
 
               <!-- Hidden inputs for single qualification regression test harness -->
-              <input type="hidden" id="adm-in-device-id" value="DEV-SN74LVC">
-              <input type="hidden" id="adm-in-wafer-id" value="WFR-2026-08-01">
-              <input type="hidden" id="adm-in-equipment" value="EQP-101">
-              <input type="hidden" id="adm-in-type" value="CMOS">
+              <div class="form-group"><label for="adm-in-equipment">Equipment identifier</label><input id="adm-in-equipment" class="form-control" required></div>
+              <details><summary>Optional device identifiers and measured 0h baseline</summary>
+<label for="adm-in-device-id">Device family</label><input class="form-control" type="text" id="adm-in-device-id">
+<label for="adm-in-wafer-id">Wafer</label><input class="form-control" type="text" id="adm-in-wafer-id">
+<label for="adm-in-type">Chip type</label><input class="form-control" type="text" id="adm-in-type">
+<label for="adm-in-iddq-0h">0h IDDQ (µA)</label><input class="form-control" type="number" id="adm-in-iddq-0h" step="any">
+<label for="adm-in-leakage-0h">0h leakage (µA)</label><input class="form-control" type="number" id="adm-in-leakage-0h" step="any">
+<label for="adm-in-tpd-0h">0h propagation delay (ns)</label><input class="form-control" type="number" id="adm-in-tpd-0h" step="any">
+              </details>
+
 
               <button type="submit" class="btn btn-primary" id="btn-adm-in-submit" style="width:100%; font-size:15px; font-weight:700; padding:12px; cursor:pointer; letter-spacing:0.5px;">
                 ⚡ RUN QUALIFICATION ANALYSIS
@@ -3520,5 +3523,6 @@
   <!-- Scripts -->
   <script src="api.js?v=PREDICTA-BUILD-2026"></script>
   <script src="script.js?v=PREDICTA-BUILD-2026"></script>
+  <script src="/screening-workflow.js"></script>
 </body>
 </html>

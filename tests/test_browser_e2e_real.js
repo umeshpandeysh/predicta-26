@@ -20,26 +20,12 @@ process.env.ALLOW_IN_MEMORY_DEMO = 'true';
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const puppeteer = require('puppeteer-core');
+const {launchTestBrowser} = require('./launch_test_browser');
 const { createJwtToken } = require('../src/api/auth');
 
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 const STATIC_PORT = 3000;
 const API_PORT = 8000;
-
-// Find installed Chrome or Edge executable on Windows
-function findBrowserPath() {
-  const candidates = [
-    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
-  ];
-  const found = candidates.find(p => fs.existsSync(p));
-  if (!found) {
-    throw new Error('No supported browser executable (Chrome/Edge) found for real browser E2E execution.');
-  }
-  return found;
-}
 
 // Static HTTP server for dashboard files
 function startStaticServer(port) {
@@ -53,6 +39,7 @@ function startStaticServer(port) {
   };
 
   const server = http.createServer((req, res) => {
+    if (req.url.startsWith('/api/')) return require('../src/api/server').handleApiRequest(req,res);
     let reqPath = req.url.split('?')[0];
     if (reqPath === '/' || reqPath === '') reqPath = '/index.html';
     const filePath = path.join(PROJECT_ROOT, reqPath.replace(/^\//, ''));
@@ -95,9 +82,6 @@ async function runRealBrowserE2ESuite() {
   console.log('PREDICTA-26 — MASTER REAL BROWSER DASHBOARD E2E TEST SUITE');
   console.log('=========================================================================');
 
-  const browserPath = findBrowserPath();
-  console.log(`[Browser Engine] Located executable: ${browserPath}`);
-
   // 1. Start Servers
   console.log(`[HTTP Server] Starting static frontend server on port ${STATIC_PORT}...`);
   const staticServer = await startStaticServer(STATIC_PORT);
@@ -107,18 +91,10 @@ async function runRealBrowserE2ESuite() {
 
   // 2. Launch Puppeteer Headless Browser
   console.log('[Puppeteer] Launching headless browser...');
-  const browser = await puppeteer.launch({
-    executablePath: browserPath,
-    headless: 'new',
-    args: [
-      '--no-sandbox',
-      '--disable-setuid-sandbox',
-      '--disable-dev-shm-usage',
-      '--disable-web-security'
-    ]
-  });
+  const browser = await launchTestBrowser();
 
   const page = await browser.newPage();
+  page.on('pageerror', error => console.error('Dashboard error:',error.message));
   await page.setViewport({ width: 1440, height: 900 });
 
   // Generate valid Operator JWT Token with ADMIN role
@@ -130,7 +106,7 @@ async function runRealBrowserE2ESuite() {
 
   // Inject valid Operator JWT Token into localStorage before loading page
   await page.evaluateOnNewDocument((token, apiPort) => {
-    window.PREDICTA_API_BASE_URL = `http://localhost:${apiPort}/api`;
+    window.PREDICTA_API_BASE_URL = window.location.origin + "/api";
     localStorage.setItem('predicta_admin_session', JSON.stringify({
       email: 'admin@predicta.io',
       role: 'admin',
@@ -179,7 +155,7 @@ async function runRealBrowserE2ESuite() {
   });
 
   console.log(`[Dashboard] Navigating to http://localhost:${STATIC_PORT}/index.html...`);
-  await page.goto(`http://localhost:${STATIC_PORT}/index.html`, { waitUntil: 'networkidle0' });
+  await page.goto(`http://localhost:${STATIC_PORT}/index.html`, { waitUntil: 'domcontentloaded' });
 
   // Switch to Admin Data Input Portal page
   await page.evaluate(() => {
@@ -220,6 +196,8 @@ async function runRealBrowserE2ESuite() {
       setVal('adm-in-tpd', data.tpd !== undefined ? data.tpd : 10.98);
       setVal('adm-in-power', data.power !== undefined ? data.power : 40.0);
 
+      for (const [key,val] of Object.entries({output_voltage:1.18,current:data.current ?? 40,resistance:12,capacitance:4,threshold_voltage:.45,setup_time:1.2,hold_time:.8,timing_margin:2,total_power:42})) setVal('adm-measured-'+key,val);
+      setVal('adm-ate-duration',150);
       // Optional 0h fields
       setVal('adm-in-iddq-0h', data.iddq0h !== undefined ? data.iddq0h : '');
       setVal('adm-in-leakage-0h', data.leakage0h !== undefined ? data.leakage0h : '');
@@ -250,13 +228,13 @@ async function runRealBrowserE2ESuite() {
       const reason = document.getElementById('adm-in-res-summary')?.textContent?.trim() || '';
       const isVisible = document.getElementById('adm-in-result-content')?.style?.display === 'block';
 
-      return { badge, prob, risk, pat, drift, driftSub, reason, isVisible };
+      return { badge, prob, risk, pat, drift, driftSub, reason, isVisible, validation:document.getElementById("screening-validation-msg")?.textContent || "" };
     });
 
     return {
       request: capturedRequests[0] || null,
       response: capturedResponses[0] || null,
-      dialog: lastDialogMessage,
+      dialog: lastDialogMessage || domResult.validation,
       dom: domResult
     };
   }
@@ -309,7 +287,7 @@ async function runRealBrowserE2ESuite() {
     temp: 25.0,
     voltage: 1.20,
     freq: 2500,
-    iddq: 46.5, // Active operating current in mA
+    current: 46.5, iddq: 10.7, // Independent mA operating current and µA standby current
     leakage: 111.7,
     tpd: 10.98,
     power: 40.0
@@ -317,11 +295,12 @@ async function runRealBrowserE2ESuite() {
 
   const passB = caseB.request && caseB.response && 
                 caseB.response.status === 200 &&
+                caseB.request.postData.current === 46.5 && caseB.request.postData.iddq_standby === 10.7 &&
                 caseB.response.data.disposition === 'PASS' &&
                 caseB.response.data.anomaly_status === 'PASS' &&
                 caseB.dom.badge === 'PASS';
 
-  console.log(`  Outcome: Payload IDDQ=${caseB.request?.postData?.iddq_standby} mA, Disp=${caseB.response?.data?.disposition}, Anomaly=${caseB.response?.data?.anomaly_status}, DOM Badge=${caseB.dom.badge}`);
+  console.log(`  Outcome: Measured drive current=${caseB.request?.postData?.current} mA, Disp=${caseB.response?.data?.disposition}, Anomaly=${caseB.response?.data?.anomaly_status}, DOM Badge=${caseB.dom.badge}`);
   console.log(`  ✔ Case B ${passB ? 'PASSED (Active current bridge correctly prevents false alarm) ✅' : 'FAILED ❌'}`);
   resultsMatrix.push({
     case: 'CASE B (Active Current Normalization)',
@@ -332,7 +311,7 @@ async function runRealBrowserE2ESuite() {
     response_captured: !!caseB.response,
     ui_render_verified: caseB.dom.badge === 'PASS',
     passed: passB,
-    details: '46.5 mA active current correctly normalized via /4.47*200 bridge to 2080.5 uA baseline (PASS)'
+    details: 'Measured drive current (46.5 mA) and standby current (10.7 µA) stayed distinct through inference.'
   });
 
   // ──────────────────────────────────────────────────────────────────────────
@@ -382,7 +361,7 @@ async function runRealBrowserE2ESuite() {
     voltage: -1.20 // Invalid physical bounds
   });
 
-  const passD = caseD.dialog.includes('Supply Voltage must be greater than 0 V') || 
+  const passD = (!caseD.request && /valid qualification telemetry|Supply Voltage must be greater than 0 V/.test(caseD.dialog)) ||
                 (caseD.response && caseD.response.status === 400);
 
   console.log(`  Outcome: Caught Dialog='${caseD.dialog}', API Executed=${!!caseD.response}`);
@@ -422,7 +401,7 @@ async function runRealBrowserE2ESuite() {
   const gprStatusE = caseE.response?.data?.drift_status;
   const passE = caseE.request && caseE.response &&
                 (gprStatusE === 'INSUFFICIENT_HISTORY' || gprStatusE === 'WITHIN') &&
-                (caseE.dom.drift.includes('INSUFFICIENT HISTORY') || caseE.dom.drift.includes('WITHIN LIMITS'));
+                (caseE.dom.drift.replaceAll('_',' ').includes('INSUFFICIENT HISTORY') || caseE.dom.drift.includes('WITHIN LIMITS'));
 
   console.log(`  Outcome: Drift Status=${gprStatusE}, DOM Drift Title='${caseE.dom.drift}', Subtitle='${caseE.dom.driftSub}'`);
   console.log(`  ✔ Case E ${passE ? 'PASSED (Truthful INSUFFICIENT_HISTORY rendered without fabricated forecast) ✅' : 'FAILED ❌'}`);
@@ -453,6 +432,7 @@ async function runRealBrowserE2ESuite() {
     leakage: 111.7,
     tpd: 10.98,
     power: 40.0,
+    duration: 24,
     iddq0h: 10.5,
     leakage0h: 110.0,
     tpd0h: 10.85
@@ -465,7 +445,7 @@ async function runRealBrowserE2ESuite() {
                 typeof tpdForecastF === 'number' &&
                 (caseF.dom.driftSub.includes('168h Tpd Forecast') || caseF.dom.drift.includes('WITHIN'));
 
-  console.log(`  Outcome: GPR Active=${hasHistoryF}, Predicted 168h Tpd=${tpdForecastF?.toFixed(2)} ps, DOM Drift='${caseF.dom.drift}', Subtitle='${caseF.dom.driftSub}'`);
+  console.log(`  Outcome: GPR Active=${hasHistoryF}, Predicted 168h Tpd=${tpdForecastF?.toFixed(2)} ns, DOM Drift='${caseF.dom.drift}', Subtitle='${caseF.dom.driftSub}'`);
   console.log(`  ✔ Case F ${passF ? 'PASSED (GPR executes on real 0h+24h telemetry and outputs genuine 168h forecast) ✅' : 'FAILED ❌'}`);
   resultsMatrix.push({
     case: 'CASE F (Real 0h + 24h Temporal Path)',
@@ -479,7 +459,7 @@ async function runRealBrowserE2ESuite() {
     gpr_activated: true,
     has_history: true,
     forecast_168h_present: true,
-    details: `Genuine 0h+24h telemetry activated GPR engine: 168h Tpd Forecast = ${tpdForecastF?.toFixed(2)} ps`
+    details: `Genuine 0h+24h telemetry activated GPR engine: 168h Tpd Forecast = ${tpdForecastF?.toFixed(2)} ns`
   });
 
   // ──────────────────────────────────────────────────────────────────────────
@@ -625,6 +605,7 @@ async function runRealBrowserE2ESuite() {
   });
 
   // Cleanup
+  const browserVersion = await browser.version();
   await browser.close();
   staticServer.close();
   apiServer.close();
@@ -637,9 +618,9 @@ async function runRealBrowserE2ESuite() {
       title: "PREDICTA-26 Real Browser Dashboard E2E Integration Benchmark",
       execution_timestamp_utc: new Date().toISOString(),
       browser_engine: "Headless Chromium (Puppeteer-Core)",
-      browser_version: "Chrome/153.0.8010.53",
+      browser_version: browserVersion,
       target_url: `http://localhost:${STATIC_PORT}/index.html`,
-      api_base_url: `http://localhost:${API_PORT}/api`
+      api_base_url: `http://localhost:${STATIC_PORT}/api`
     },
     summary: {
       total_cases: resultsMatrix.length,

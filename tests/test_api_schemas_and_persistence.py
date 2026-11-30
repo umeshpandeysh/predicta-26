@@ -192,3 +192,26 @@ def test_09_invalid_inputs_rejected(client, valid_payload):
     bad_payload3 = dict(valid_payload, temperature="VERY_HOT")
     resp3 = client.post("/api/predict", json=bad_payload3, headers=AUTH_HEADERS)
     assert resp3.status_code == 400
+
+
+def test_blind_lot_matches_deployed_scorer(client):
+    import csv
+    from pathlib import Path
+    import json
+    import subprocess
+
+    root = Path(__file__).resolve().parents[1]
+    with (root / "examples/screening/lot048_early.csv").open() as source:
+        rows = list(csv.DictReader(source))
+    payload = {"mode": "trajectory", "records": rows}
+    expected = json.loads(subprocess.check_output(
+        ["node", str(root / "src/api/early_screening.js")], input=json.dumps(payload).encode()
+    ))
+    response = client.post("/api/screening/lot", json=payload, headers=AUTH_HEADERS)
+    assert response.status_code == 200
+    assert response.json() == expected
+    assert expected["counts"] == {"PASS": 98, "MONITOR": 0, "REJECT": 2}
+    rows[0]["tpd_168h"] = 190
+    rejected = client.post("/api/screening/lot", json=payload, headers=AUTH_HEADERS)
+    assert rejected.status_code == 400
+    assert "Unexpected column" in rejected.json()["detail"]

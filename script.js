@@ -77,6 +77,7 @@ window.invalidateQualificationResult = function invalidateQualificationResult(ti
   const emptyBadge = document.getElementById("adm-empty-badge");
   const validationEl = document.getElementById("screening-validation-msg");
 
+  window.activeCanonicalCase = null;
   window.currentPrediction = null;
   window.currentResult = null;
   window.lastApiResponse = null;
@@ -135,61 +136,14 @@ window.toggleScreeningMode = function toggleScreeningMode(mode) {
   }
 };
 
-// Sample CSV Download Helper
-window.downloadSampleCSV = function downloadSampleCSV() {
-  const csvContent = "component_id,lot_id,wafer_id,equipment_id,temperature,supply_voltage,frequency,burn_in_hour,iddq_standby,leakage_current,propagation_delay,dynamic_power\n"
-    + "DIE-R20C20,LOT-SYN-043,WFR-2026-01,EQP-101,25.0,1.20,2500,24,10.7,111.7,10.98,40.0\n"
-    + "DIE-R05C12,LOT-SYN-044,WFR-2026-01,EQP-102,85.0,1.45,2800,24,45.2,420.5,18.45,78.5\n"
-    + "DIE-R12C08,LOT-SYN-045,WFR-2026-02,EQP-101,45.0,1.25,2600,24,14.8,145.2,11.85,46.0\n"
-    + "DIE-R08C19,LOT-SYN-043,WFR-2026-01,EQP-101,25.0,1.20,2500,24,10.5,110.2,10.92,39.5\n"
-    + "DIE-R15C22,LOT-SYN-046,WFR-2026-02,EQP-103,25.0,1.20,2500,24,11.2,115.8,11.05,41.2";
-  
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.setAttribute("href", url);
-  link.setAttribute("download", "predicta_qualification_sample.csv");
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-};
-
-window.loadManualPreset = function loadManualPreset(presetType) {
-  const compIdEl = document.getElementById("adm-in-comp-id");
-  const lotIdEl = document.getElementById("adm-in-lot-id");
-  const tempEl = document.getElementById("adm-in-temp");
-  const voltEl = document.getElementById("adm-in-voltage");
-  const freqEl = document.getElementById("adm-in-freq");
-  const durEl = document.getElementById("adm-in-duration");
-  const iddqEl = document.getElementById("adm-in-iddq");
-  const leakEl = document.getElementById("adm-in-leakage");
-  const tpdEl = document.getElementById("adm-in-tpd");
-  const powerEl = document.getElementById("adm-in-power");
-
-  if (presetType === "high_risk" || presetType === "reject") {
-    if (compIdEl) compIdEl.value = "DIE-R05C12";
-    if (lotIdEl) lotIdEl.value = "LOT-SYN-044";
-    if (tempEl) tempEl.value = "85.0";
-    if (voltEl) voltEl.value = "1.45";
-    if (freqEl) freqEl.value = "2800";
-    if (durEl) durEl.value = "150";
-    if (iddqEl) iddqEl.value = "28.4";
-    if (leakEl) leakEl.value = "240.5";
-    if (tpdEl) tpdEl.value = "14.20";
-    if (powerEl) powerEl.value = "78.5";
-  } else {
-    // Nominal baseline
-    if (compIdEl) compIdEl.value = "DIE-R20C20";
-    if (lotIdEl) lotIdEl.value = "LOT-SYN-043";
-    if (tempEl) tempEl.value = "25.0";
-    if (voltEl) voltEl.value = "1.20";
-    if (freqEl) freqEl.value = "2500";
-    if (durEl) durEl.value = "100";
-    if (iddqEl) iddqEl.value = "10.7";
-    if (leakEl) leakEl.value = "111.7";
-    if (tpdEl) tpdEl.value = "10.98";
-    if (powerEl) powerEl.value = "45.0";
+window.loadManualPreset = function(type) {
+  window.invalidateQualificationResult("Example loaded","Run screening to evaluate these synthetic example readings.");
+  const readings = type === 'high_risk' ? {"adm-in-lot-id": "LOT-020", "adm-in-wafer-id": "WFR-020-01", "adm-in-equipment": "EQP-102", "adm-in-temp": "28.66", "adm-in-voltage": "1.0279", "adm-in-freq": "2176.82", "adm-in-duration": "0.0", "adm-in-leakage": "182.4557", "adm-in-tpd": "14.259", "adm-in-power": "53.9727", "adm-in-comp-id": "TST-0000020", "adm-measured-output_voltage": "1.0294", "adm-measured-current": "44.623", "adm-measured-resistance": "11.6976", "adm-measured-capacitance": "4.2385", "adm-measured-threshold_voltage": "0.48", "adm-measured-setup_time": "0.834", "adm-measured-hold_time": "0.4208", "adm-measured-timing_margin": "3.3892", "adm-measured-total_power": "54.0896", "adm-ate-duration": "155.17"} : {"adm-in-lot-id": "LOT-004", "adm-in-wafer-id": "WFR-004-01", "adm-in-equipment": "EQP-104", "adm-in-temp": "27.75", "adm-in-voltage": "1.1788", "adm-in-freq": "2195.98", "adm-in-duration": "0.0", "adm-in-leakage": "122.5485", "adm-in-tpd": "13.9685", "adm-in-power": "51.8242", "adm-in-comp-id": "TST-0000004", "adm-measured-output_voltage": "1.1396", "adm-measured-current": "45.8784", "adm-measured-resistance": "15.1324", "adm-measured-capacitance": "4.7021", "adm-measured-threshold_voltage": "0.5185", "adm-measured-setup_time": "0.8674", "adm-measured-hold_time": "0.4109", "adm-measured-timing_margin": "3.4278", "adm-measured-total_power": "51.9425", "adm-ate-duration": "151.31"};
+  for (const [id,value] of Object.entries(readings)) {
+    const el = document.getElementById(id); if (el) el.value = value;
   }
+  // This ATE source does not measure separate standby current.
+  const standby = document.getElementById("adm-in-iddq"); if (standby) standby.value = "";
 };
 
 window.runParametricQualification = async function runParametricQualification() {
@@ -199,7 +153,8 @@ window.runParametricQualification = async function runParametricQualification() 
   const loadingEl = document.getElementById("adm-in-result-loading");
   const validationEl = document.getElementById("screening-validation-msg");
 
-  if (validationEl) validationEl.style.display = "none";
+  if (validationEl) { validationEl.style.display = "none"; validationEl.textContent = ""; }
+  window.activeCanonicalCase = null;
 
   let record;
   try {
@@ -402,7 +357,7 @@ window.openReliabilityPassport = function openReliabilityPassport(compId = null)
     if (arrhEl) { arrhEl.textContent = "N/A"; }
     if (arrhMetricEl) arrhMetricEl.textContent = "N/A";
     if (patEl) { patEl.textContent = "INSUFFICIENT_EVIDENCE"; patEl.style.color = "#475569"; }
-    if (traceEl) traceEl.textContent = "PRED-2026-" + targetId;
+    if (traceEl) traceEl.textContent = "Unavailable";
     if (telIddq) telIddq.textContent = "N/A";
     if (telIleak) telIleak.textContent = "N/A";
     if (telTpd) telTpd.textContent = "N/A";
@@ -489,18 +444,10 @@ window.updateLiveMonitorHour = function updateLiveMonitorHour(hour) {
 };
 
 window.generateQualificationReportPDF = function generateQualificationReportPDF() {
-  const cCase = window.activeCanonicalCase || {
-    case_id: "PRED-2026-F6FF9145",
-    component_id: window.currentActiveComponentId || "DIE-R20C20",
-    lot_id: window.currentActiveLotId || "LOT-SYN-043",
-    timestamp: new Date().toISOString(),
-    governed_decision: { disposition: "PASS", decision_class: "LOW_RISK", recommended_action: "PROCEED_STANDARD_SCREENING" },
-    latent_risk: { probability: 0.082, threshold: 0.20 },
-    module_a: { status: "PASS", anomaly_score: 0.0 },
-    module_b: { status: "WITHIN_LIMITS", degradation_drift_score: 0.0 },
-    physics_evidence: { arrhenius_af: 1.00, ea: 0.70 },
-    traceability: { model_version: "4.0.0_authoritative", model_sha256: "91bb598ae91155674e40cb0a9f39d1e9bdeacd39875542db88b65e3668f29d98" }
-  };
+  const cCase = window.activeCanonicalCase;
+  if (!cCase) { alert("Screen this component before generating its report."); return; }
+  const escapeText = value => String(value ?? "Unavailable").replace(/[&<>"']/g, c =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
   const printWin = window.open("", "_blank", "width=850,height=900");
   if (!printWin) {
@@ -512,7 +459,7 @@ window.generateQualificationReportPDF = function generateQualificationReportPDF(
     <!DOCTYPE html>
     <html>
     <head>
-      <title>PREDICTA-26 Certificate — ${cCase.component_id}</title>
+      <title>PREDICTA-26 Certificate — ${escapeText(cCase.component_id)}</title>
       <style>
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 40px; color: #0F172A; line-height: 1.5; }
         .header { border-bottom: 2px solid #1976B8; padding-bottom: 16px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; }
@@ -534,39 +481,39 @@ window.generateQualificationReportPDF = function generateQualificationReportPDF(
         <div>
           <div style="font-size:10px; font-weight:700; color:#64748B; letter-spacing:1px;">PREDICTA-26 SEMICONDUCTOR QUALIFICATION</div>
           <div class="title">Reliability Inspection Certificate</div>
-          <div style="font-size:12px; color:#475569; margin-top:4px;">Component: <strong>${cCase.component_id}</strong> | Lot: <strong>${cCase.lot_id}</strong></div>
+          <div style="font-size:12px; color:#475569; margin-top:4px;">Component: <strong>${escapeText(cCase.component_id)}</strong> | Lot: <strong>${escapeText(cCase.lot_id)}</strong></div>
         </div>
         <div>
-          <span class="badge ${cCase.governed_decision.disposition === 'REJECT' ? 'reject' : (cCase.governed_decision.disposition === 'MONITOR' ? 'warning' : 'pass')}">${cCase.governed_decision.disposition}</span>
+          <span class="badge ${escapeText(cCase.governed_decision.disposition === 'REJECT' ? 'reject' : (cCase.governed_decision.disposition === 'MONITOR' ? 'warning' : 'pass'))}">${escapeText(cCase.governed_decision.disposition)}</span>
         </div>
       </div>
 
       <div class="section">
         <div class="section-title">1. Executive Screening Decision</div>
         <table>
-          <tr><th>Case ID / Trace</th><td><code>${cCase.case_id}</code></td><th>Inspection Timestamp</th><td>${cCase.timestamp}</td></tr>
-          <tr><th>Operational Decision</th><td><strong>${cCase.governed_decision.operational_decision || cCase.governed_decision.disposition}</strong></td><th>Recommended Action</th><td>${cCase.governed_decision.recommended_action}</td></tr>
+          <tr><th>Case ID / Trace</th><td><code>${escapeText(cCase.case_id)}</code></td><th>Inspection Timestamp</th><td>${escapeText(cCase.timestamp)}</td></tr>
+          <tr><th>Operational Decision</th><td><strong>${escapeText(cCase.governed_decision.operational_decision || cCase.governed_decision.disposition)}</strong></td><th>Recommended Action</th><td>${escapeText(cCase.governed_decision.recommended_action)}</td></tr>
         </table>
       </div>
 
       <div class="section">
         <div class="section-title">2. ML Intelligence & Evidence Matrix</div>
         <table>
-          <tr><th>Module A Anomaly Ensemble</th><td>${cCase.module_a.status} (Score: ${cCase.module_a.anomaly_score})</td><th>Module B 168h Prognostics</th><td>${cCase.module_b.status}</td></tr>
-          <tr><th>XGBoost Failure Risk P(Defect)</th><td><strong>${(cCase.latent_risk.probability * 100).toFixed(1)}%</strong> (&theta;* = ${cCase.latent_risk.threshold})</td><th>Arrhenius Stress Factor (AF)</th><td>${cCase.physics_evidence.arrhenius_af}x (Ea = ${cCase.physics_evidence.ea} eV)</td></tr>
+          <tr><th>Module A Anomaly Ensemble</th><td>${escapeText(cCase.module_a.status)} (Score: ${escapeText(cCase.module_a.anomaly_score)})</td><th>Module B 168h Prognostics</th><td>${escapeText(cCase.module_b.status)}</td></tr>
+          <tr><th>XGBoost Failure Risk P(Defect)</th><td><strong>${escapeText((cCase.latent_risk.probability * 100).toFixed(1))}%</strong> (&theta;* = ${escapeText(cCase.latent_risk.threshold)})</td><th>Arrhenius Stress Factor (AF)</th><td>${escapeText(cCase.physics_evidence.arrhenius_af)}x (Ea = ${escapeText(cCase.physics_evidence.ea)} eV)</td></tr>
         </table>
       </div>
 
       <div class="section">
         <div class="section-title">3. Cryptographic Signature &amp; Model Lineage</div>
         <table>
-          <tr><th>Model Binary SHA-256</th><td><code>${cCase.traceability.model_sha256}</code></td></tr>
-          <tr><th>Authoritative Model Version</th><td><code>${cCase.traceability.model_version}</code> (Release: ${cCase.traceability.release_version})</td></tr>
+          <tr><th>Model Binary SHA-256</th><td><code>${escapeText(cCase.traceability.model_sha256)}</code></td></tr>
+          <tr><th>Authoritative Model Version</th><td><code>${escapeText(cCase.traceability.model_version)}</code> (Release: ${escapeText(cCase.traceability.release_version)})</td></tr>
         </table>
       </div>
 
       <div class="footer">
-        PREDICTA-26 Cryptographically Verified Reliability Certificate &bull; Non-Destructive Early Burn-in Screening Platform
+        PREDICTA-26 Component Screening Report &bull; Non-Destructive Early Burn-in Screening Platform
       </div>
       <script>
         window.onload = function() { window.print(); };
@@ -702,10 +649,12 @@ window.resetAdminQualificationWorkflow = function resetAdminQualificationWorkflo
   console.log("[PREDICTA QUALIFICATION] Resetting qualification workspace to clean initial state...");
 
   // 1. Reset Application State
+  window.activeCanonicalCase = null;
   window.currentPrediction = null;
   window.currentResult = null;
   window.lastApiResponse = null;
 
+  for (const el of document.querySelectorAll('[id^="adm-measured-"], #adm-ate-duration')) el.value = "";
   // 2. Reset Form Fields
   const compIdEl = document.getElementById("adm-in-comp-id");
   const lotIdEl = document.getElementById("adm-in-lot-id");
@@ -789,67 +738,38 @@ window.buildQualificationPayload = function buildQualificationPayload() {
   const rawTpd = window.getNumericInput("adm-in-tpd");
   const rawPow = window.getNumericInput("adm-in-power");
 
-  if (!compId || !lotId || rawVolt <= 0 || rawFreq <= 0 || rawDuration <= 0 || rawIddq <= 0 || rawLeak <= 0 || rawTpd <= 0 || rawPow <= 0 || rawTemp === null) {
+  if (!compId || !lotId || rawVolt <= 0 || rawFreq <= 0 || rawDuration === null || rawDuration < 0 || rawDuration > 24 || (rawIddq !== null && rawIddq <= 0) || rawLeak <= 0 || rawTpd <= 0 || rawPow <= 0 || rawTemp === null) {
     throw new Error("Please enter valid qualification telemetry before running analysis.");
   }
   if (rawTpd <= 0) throw new Error("Propagation Delay must be greater than 0 ns.");
   if (rawPow < 0) throw new Error("Dynamic Power must be non-negative.");
 
-  const temp = Math.min(175.0, Math.max(-40.0, rawTemp));
-  const vSup = Math.min(3.3, Math.max(0.5, rawVolt));
-  const freq = Math.min(10000.0, Math.max(10.0, rawFreq));
-  const iLeak = Math.min(5000.0, Math.max(0.001, rawLeak));
-  const tPd = Math.min(99.0, Math.max(0.01, rawTpd));
-  const pDyn = Math.min(1000.0, Math.max(0.0, rawPow));
-  const iddq = Math.min(500.0, Math.max(0.001, rawIddq));
-  const duration = Math.min(500.0, Math.max(1.0, rawDuration));
-
-  const setupTime = Math.max(0.1, Number((1.2 * (tPd / 11.5)).toFixed(2)));
-  const holdTime = Math.max(0.1, Number((0.8 * (11.5 / Math.max(1.0, tPd))).toFixed(2)));
-  const timingMargin = Math.max(0.01, Number((2.0 * (11.5 / Math.max(1.0, tPd))).toFixed(2)));
-  const vTh = Math.max(0.1, Number((0.45 - 0.0008 * (temp - 25.0)).toFixed(3)));
-  const iCurrent = Math.max(1.0, Number((40.0 * (vSup / 1.2)).toFixed(2)));
-  const Rchannel = Math.max(0.1, Number((12.0 * (1.2 / Math.max(0.5, vSup))).toFixed(2)));
-  const vOut = Math.max(0.4, Number((vSup - 0.02).toFixed(3)));
-  const pTot = Math.min(2000.0, Number((pDyn + (iddq * vSup / 1000.0)).toFixed(2)));
+  const measured = {};
+  for (const field of ["output_voltage", "current", "resistance", "capacitance", "threshold_voltage", "setup_time", "hold_time", "timing_margin", "total_power"]) {
+    const value = window.getNumericInput("adm-measured-" + field);
+    if (value === null || !Number.isFinite(value)) throw new Error("Enter measured " + field.replace(/_/g," ") + ".");
+    measured[field] = value;
+  }
+  const testDuration = window.getNumericInput("adm-ate-duration");
+  if (testDuration === null || testDuration <= 0) throw new Error("Enter the measured ATE test duration in ms.");
 
   const payload = {
-    test_id: `QUAL-${compId}-${Date.now().toString().slice(-4)}`,
-    component_id: compId,
-    lot_id: lotId,
-    wafer_id: waferId || "WFR-2026-08-01",
-    equipment_id: equipmentId || "EQP-101",
-    device_id: deviceId || "DEV-SN74LVC",
-    chip_type: chipType || "CMOS",
-    leakage_current: iLeak,
-    temperature: temp,
-    propagation_delay: tPd,
-    dynamic_power: pDyn,
-    supply_voltage: vSup,
-    frequency: freq,
-    clock_frequency: freq,
-    iddq_standby: iddq,
-    output_voltage: vOut,
-    current: iCurrent,
-    drive_current: iCurrent,
-    resistance: Rchannel,
-    channel_resistance: Rchannel,
-    capacitance: 4.0,
-    threshold_voltage: vTh,
-    setup_time: setupTime,
-    hold_time: holdTime,
-    timing_margin: timingMargin,
-    total_power: pTot,
-    test_duration: duration,
-    burn_in_duration: duration,
-    burn_in_hour: duration,
-    operating_temperature: temp,
-    current_density: Number((iCurrent / 10.0).toFixed(2)),
-    power_dissipation: pTot,
-    stress_voltage: vSup,
-    stress_temperature: temp
+    ...measured, test_id: `QUAL-${compId}-${Date.now()}`, component_id: compId, lot_id: lotId,
+    wafer_id: waferId, equipment_id: equipmentId, device_id: deviceId, chip_type: chipType,
+    leakage_current: rawLeak, temperature: rawTemp, propagation_delay: rawTpd, dynamic_power: rawPow,
+    supply_voltage: rawVolt, frequency: rawFreq, clock_frequency: rawFreq,
+    ...(rawIddq === null ? {} : {iddq_standby: rawIddq}), test_duration: testDuration, burn_in_duration: rawDuration, burn_in_hour: rawDuration,
+    operating_temperature: rawTemp, drive_current: measured.current, channel_resistance: measured.resistance,
+    power_dissipation: measured.total_power, stress_voltage: rawVolt, stress_temperature: rawTemp
   };
 
+  const baseline = [window.getNumericInput("adm-in-iddq-0h"),window.getNumericInput("adm-in-leakage-0h"),window.getNumericInput("adm-in-tpd-0h")];
+  if (baseline.some(v => v !== null)) {
+    if (baseline.some(v => v === null || v < 0) || rawDuration !== 24 || rawIddq === null) {
+      throw new Error("Supply all baseline readings and the measured 24h checkpoint for paired forecasting.");
+    }
+    [payload.iddq_0h,payload.ileak_0h,payload.tpd_0h] = baseline;
+  }
   return payload;
 };
 
@@ -915,7 +835,10 @@ window.updateQualificationResultUI = function updateQualificationResultUI(result
 
   const compId = (record && (record.component_id || record.test_id)) || document.getElementById("adm-in-comp-id")?.value || "DIE-R15C15";
   const lotId = (record && record.lot_id) || document.getElementById("adm-in-lot-id")?.value || "LOT-SYN-043";
-  const disp = result.disposition || "PASS";
+  if (!["PASS","MONITOR","REJECT"].includes(result.disposition) || !Number.isFinite(result.probability)) {
+    throw new Error("Incomplete screening evidence returned by the service.");
+  }
+  const disp = result.disposition;
   const prob = (typeof result.probability === 'number') ? result.probability : (result.failure_probability || 0.082);
   const probPct = (prob * 100).toFixed(1) + "%";
   const isReject = (disp === "REJECT");
@@ -925,7 +848,7 @@ window.updateQualificationResultUI = function updateQualificationResultUI(result
   const driftStatus = result.drift_status || (isReject ? "EXCEEDED" : (isMonitor ? "WARNING" : "WITHIN_LIMITS"));
   const tempVal = (record && record.temperature) || parseFloat(document.getElementById("adm-in-temp")?.value || 25.0);
   const vddVal = (record && record.supply_voltage) || parseFloat(document.getElementById("adm-in-voltage")?.value || 1.20);
-  const iddqVal = (record && record.iddq_standby) || parseFloat(document.getElementById("adm-in-iddq")?.value || 10.7);
+  const iddqVal = (record && record.iddq_standby) ?? null;
   const leakVal = (record && record.leakage_current) || parseFloat(document.getElementById("adm-in-leakage")?.value || 111.7);
   const tpdVal = (record && record.propagation_delay) || parseFloat(document.getElementById("adm-in-tpd")?.value || 10.98);
 
@@ -968,7 +891,7 @@ window.updateQualificationResultUI = function updateQualificationResultUI(result
       temperature: tempVal,
       supply_voltage: vddVal,
       frequency: (record && record.frequency) || 2500,
-      burn_in_duration: (record && record.burn_in_duration) || 24,
+      burn_in_duration: record?.burn_in_duration ?? null,
       iddq_standby: iddqVal,
       leakage_current: leakVal,
       propagation_delay: tpdVal,
@@ -1368,7 +1291,7 @@ window.updateQualificationResultUI = function updateQualificationResultUI(result
     evFcBadge.textContent = driftStatus === "EXCEEDED" ? "LIMIT EXCEEDED" : (driftStatus === "WARNING" ? "WARNING" : (driftStatus === "INSUFFICIENT_HISTORY" ? "INSUFFICIENT" : "WITHIN LIMITS"));
     evFcBadge.className = `badge ${driftStatus === 'EXCEEDED' ? 'reject' : (driftStatus === 'WARNING' ? 'warning' : 'pass')}`;
   }
-  if (evFcObs) evFcObs.textContent = `${iddqVal.toFixed(1)} µA`;
+  if (evFcObs) evFcObs.textContent = iddqVal == null ? "Not measured" : `${iddqVal.toFixed(1)} µA`;
   if (hasDriftHistory && pred168Iddq !== null) {
     if (evFcIddq) evFcIddq.textContent = `${pred168Iddq.toFixed(1)} µA`;
     const margin168 = 25.0 - pred168Iddq;
@@ -6034,7 +5957,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const browseBtn = document.getElementById("btn-csv-browse");
     const runBtn = document.getElementById("btn-csv-run");
     const clearBtn = document.getElementById("btn-csv-clear");
-    if (!zone || !fileInput) return;
+    if (!zone || !fileInput || !runBtn) return;
     if (zone._bound) return;
     zone._bound = true;
 
@@ -6437,125 +6360,11 @@ document.addEventListener("DOMContentLoaded", () => {
 // =========================================================================
 
 // 1. Manual Presets Loader
-window.loadManualPreset = function(type) {
-  if (type === 'high_risk') {
-    if (document.getElementById('adm-in-component-id')) document.getElementById('adm-in-component-id').value = 'CMP-7749-X';
-    if (document.getElementById('adm-in-lot-id')) document.getElementById('adm-in-lot-id').value = 'LOT-SYN-048';
-    if (document.getElementById('adm-in-temp')) document.getElementById('adm-in-temp').value = '85.0';
-    if (document.getElementById('adm-in-voltage')) document.getElementById('adm-in-voltage').value = '1.20';
-    if (document.getElementById('adm-in-freq')) document.getElementById('adm-in-freq').value = '1200';
-    if (document.getElementById('adm-in-duration')) document.getElementById('adm-in-duration').value = '24.0';
-    if (document.getElementById('adm-in-iddq')) document.getElementById('adm-in-iddq').value = '28.4';
-    if (document.getElementById('adm-in-leakage')) document.getElementById('adm-in-leakage').value = '240.5';
-    if (document.getElementById('adm-in-tpd')) document.getElementById('adm-in-tpd').value = '14.20';
-    if (document.getElementById('adm-in-power')) document.getElementById('adm-in-power').value = '185.0';
-  } else {
-    if (document.getElementById('adm-in-component-id')) document.getElementById('adm-in-component-id').value = 'CMP-1022-N';
-    if (document.getElementById('adm-in-lot-id')) document.getElementById('adm-in-lot-id').value = 'LOT-SYN-043';
-    if (document.getElementById('adm-in-temp')) document.getElementById('adm-in-temp').value = '25.0';
-    if (document.getElementById('adm-in-voltage')) document.getElementById('adm-in-voltage').value = '1.20';
-    if (document.getElementById('adm-in-freq')) document.getElementById('adm-in-freq').value = '2500';
-    if (document.getElementById('adm-in-duration')) document.getElementById('adm-in-duration').value = '24.0';
-    if (document.getElementById('adm-in-iddq')) document.getElementById('adm-in-iddq').value = '10.5';
-    if (document.getElementById('adm-in-leakage')) document.getElementById('adm-in-leakage').value = '110.2';
-    if (document.getElementById('adm-in-tpd')) document.getElementById('adm-in-tpd').value = '10.92';
-    if (document.getElementById('adm-in-power')) document.getElementById('adm-in-power').value = '39.5';
-  }
-};
+
 
 // 2. Execute Single Qualification Screening
-window.executeQualificationScreening = async function() {
-  const btn = document.getElementById('btn-submit-qualification') || document.getElementById('btn-adm-in-submit');
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = '⏳ Running Multi-Model Inference...';
-  }
-
-  let payload;
-  try {
-    if (typeof window['buildQualificationPayload'] === 'function') {
-      payload = window.buildQualificationPayload();
-    }
-  } catch (err) {
-    console.warn('buildQualificationPayload error, using form reader:', err);
-  }
-
-  if (!payload) {
-    const compId = document.getElementById('adm-in-component-id')?.value || 'DIE-R20C20';
-    const lotId = document.getElementById('adm-in-lot-id')?.value || 'LOT-SYN-043';
-    const temp = parseFloat(document.getElementById('adm-in-temp')?.value || 25.0);
-    const voltage = parseFloat(document.getElementById('adm-in-voltage')?.value || 1.20);
-    const freq = parseFloat(document.getElementById('adm-in-freq')?.value || 2500);
-    const duration = parseFloat(document.getElementById('adm-in-duration')?.value || 24.0);
-    const iddq = parseFloat(document.getElementById('adm-in-iddq')?.value || 10.7);
-    const leakage = parseFloat(document.getElementById('adm-in-leakage')?.value || 111.7);
-    const tpd = parseFloat(document.getElementById('adm-in-tpd')?.value || 10.98);
-    const power = parseFloat(document.getElementById('adm-in-power')?.value || 40.0);
-
-    const setupTime = Math.max(0.1, Number((1.2 * (tpd / 11.5)).toFixed(2)));
-    const holdTime = Math.max(0.1, Number((0.8 * (11.5 / Math.max(1.0, tpd))).toFixed(2)));
-    const timingMargin = Math.max(0.01, Number((2.0 * (11.5 / Math.max(1.0, tpd))).toFixed(2)));
-    const vTh = Math.max(0.1, Number((0.45 - 0.0008 * (temp - 25.0)).toFixed(3)));
-    const iCurrent = Math.max(1.0, Number((40.0 * (voltage / 1.2)).toFixed(2)));
-    const Rchannel = Math.max(0.1, Number((12.0 * (1.2 / Math.max(0.5, voltage))).toFixed(2)));
-    const vOut = Math.max(0.4, Number((voltage - 0.02).toFixed(3)));
-    const pTot = Math.min(2000.0, Number((power + (iddq * voltage / 1000.0)).toFixed(2)));
-
-    payload = {
-      test_id: 'QUAL-' + compId + '-' + Date.now().toString().slice(-4),
-      component_id: compId,
-      lot_id: lotId,
-      wafer_id: 'WFR-2026-01',
-      equipment_id: 'EQP-101',
-      leakage_current: leakage,
-      temperature: temp,
-      propagation_delay: tpd,
-      dynamic_power: power,
-      supply_voltage: voltage,
-      frequency: freq,
-      iddq_standby: iddq,
-      output_voltage: vOut,
-      current: iCurrent,
-      resistance: Rchannel,
-      capacitance: 4.0,
-      threshold_voltage: vTh,
-      setup_time: setupTime,
-      hold_time: holdTime,
-      timing_margin: timingMargin,
-      total_power: pTot,
-      test_duration: duration
-    };
-  }
-
-  try {
-    let data;
-    if (typeof predictMeasurementRecord === 'function') {
-      data = await predictMeasurementRecord(payload);
-    } else {
-      let authH = typeof getAuthHeaders === 'function' ? getAuthHeaders() : {};
-      if (!authH['Authorization'] && typeof ensureSession === 'function') {
-        const tok = await ensureSession();
-        if (tok) authH['Authorization'] = `Bearer ${tok}`;
-      }
-      const res = await fetch('/api/predict', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authH },
-        body: JSON.stringify(payload)
-      });
-      data = await res.json();
-    }
-
-    if (window.updateQualificationResultUI) {
-      window.updateQualificationResultUI(data, payload);
-    }
-  } catch (err) {
-    console.warn('API inference error:', err);
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = '⚡ Run Qualification Screening';
-    }
-  }
+window.executeQualificationScreening = function() {
+  return window.runParametricQualification();
 };
 
 window.inspectPipelineStage = function(stageNum) {
@@ -6576,16 +6385,9 @@ window.inspectPipelineStage = function(stageNum) {
   const contentEl = document.getElementById('pdetail-content');
   if (!titleEl || !contentEl) return;
 
-  const cCase = window.activeCanonicalCase || {
-    component_id: 'CMP-7749-X',
-    lot_id: 'LOT-SYN-048',
-    input_vector: { temperature: 85, supply_voltage: 1.2, iddq_standby: 28.4, leakage_current: 240.5, propagation_delay: 14.2 },
-    governed_decision: { disposition: 'REJECT' },
-    latent_risk: { probability: 0.9988 },
-    module_a: { status: 'REJECT' },
-    module_b: { status: 'EXCEEDED' },
-    physics_evidence: { arrhenius_af: 12.8 }
-  };
+  const cCase = window.activeCanonicalCase;
+  if (!cCase) { titleEl.textContent = "No screened component"; contentEl.textContent = "Run screening to inspect measured evidence."; return; }
+
 
   switch(stageNum) {
     case 1:
@@ -6663,65 +6465,6 @@ window.handleCSVUpload = function(files) {
     if (table) table.innerHTML = tableHtml;
   };
   reader.readAsText(file);
-};
-
-window.loadBenchmarkCSV = function(lotId) {
-  const dummyFiles = [{
-    name: 'predicta_' + lotId + '_qualification.csv'
-  }];
-  const previewContainer = document.getElementById('csv-batch-preview-container');
-  const table = document.getElementById('csv-batch-table');
-  const title = document.getElementById('csv-batch-title');
-  const summary = document.getElementById('csv-batch-summary');
-
-  if (previewContainer) previewContainer.style.display = 'block';
-  if (title) title.textContent = 'Batch Ingestion Preview: predicta_' + lotId + '_qualification.csv';
-  if (summary) summary.textContent = '32 components loaded from benchmark ' + lotId;
-
-  let tableHtml = '<thead><tr style="background:#F8FAFC;color:#123B63;border-bottom:2px solid #D8E5EF;">'
-    + '<th style="padding:8px 6px;">Component ID</th>'
-    + '<th style="padding:8px 6px;">Lot ID</th>'
-    + '<th style="padding:8px 6px;">Temp (°C)</th>'
-    + '<th style="padding:8px 6px;">Vdd (V)</th>'
-    + '<th style="padding:8px 6px;">IDDQ (µA)</th>'
-    + '<th style="padding:8px 6px;">Leakage (µA)</th>'
-    + '<th style="padding:8px 6px;">Tpd (ns)</th>'
-    + '<th style="padding:8px 6px;">Quality Status</th></tr></thead><tbody>';
-
-  const samples = [
-    ['DIE-R20C20', lotId, '85.0', '1.20', '28.4', '240.5', '14.20', 'VALID'],
-    ['DIE-R05C12', lotId, '85.0', '1.20', '32.1', '280.2', '15.10', 'VALID'],
-    ['DIE-R12C08', lotId, '25.0', '1.20', '14.5', '145.0', '11.85', 'VALID'],
-    ['DIE-R08C19', lotId, '25.0', '1.20', '10.5', '110.2', '10.92', 'VALID']
-  ];
-
-  samples.forEach(s => {
-    tableHtml += '<tr style="border-bottom:1px solid #F1F5F9;">'
-      + '<td style="padding:6px;font-weight:700;color:#123B63;">' + s[0] + '</td>'
-      + '<td style="padding:6px;font-family:var(--font-mono);">' + s[1] + '</td>'
-      + '<td style="padding:6px;">' + s[2] + '</td>'
-      + '<td style="padding:6px;">' + s[3] + '</td>'
-      + '<td style="padding:6px;">' + s[4] + '</td>'
-      + '<td style="padding:6px;">' + s[5] + '</td>'
-      + '<td style="padding:6px;">' + s[6] + '</td>'
-      + '<td style="padding:6px;"><span class="badge pass" style="font-size:10px;">' + s[7] + '</span></td></tr>';
-  });
-  tableHtml += '</tbody>';
-  if (table) table.innerHTML = tableHtml;
-};
-
-window.executeBatchScreening = function() {
-  const btn = document.getElementById('btn-run-batch-screening');
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = '⏳ Processing Batch (32 Units)...';
-    setTimeout(() => {
-      btn.disabled = false;
-      btn.textContent = '✓ Batch Screening Complete (32 Units Evaluated)';
-      btn.style.background = '#059669';
-      window.inspectPipelineStage(7);
-    }, 600);
-  }
 };
 
 // 5. Live Monitor Replay & Temporal Trajectory Controllers

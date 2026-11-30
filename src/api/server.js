@@ -277,7 +277,8 @@ async function handleApiRequest(req, res) {
     }
 
     if (queryId) {
-      const caseData = inferenceService.getCanonicalCase(queryId);
+      const caseData = inferenceService.getCanonicalCase(queryId) ||
+        inferenceService.getCanonicalCase(queryId, await inferenceService.getPredictionByTraceIdAsync(queryId));
       if (!caseData) {
         sendApiError(res, 404, "NOT_FOUND", `Component case '${queryId}' not found.`);
         return;
@@ -375,7 +376,8 @@ async function handleApiRequest(req, res) {
     }
     try {
       const payload = JSON.parse(body || '{}');
-      const report = inferenceService.generateReport(payload.type, payload.id, payload.options);
+      const report = inferenceService.generateReport(payload.type, payload.id, payload.options, await inferenceService.getPredictionByTraceIdAsync(payload.id));
+      if (!report) return sendApiError(res, 404, "NOT_FOUND", "No screened record for this identifier");
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(report));
     } catch (err) {
@@ -687,7 +689,7 @@ async function handleApiRequest(req, res) {
     return;
   }
 
-  if (req.method === 'POST' && (url === '/api/predict/batch' || url === '/api/batch')) {
+  if (req.method === 'POST' && (url === '/api/predict/batch' || url === '/api/batch' || url === '/api/screening/lot')) {
     const authCheck = verifyAuthorization(req, "OPERATOR");
     if (!authCheck.authorized) {
       sendApiError(res, authCheck.status, authCheck.status === 403 ? "FORBIDDEN" : "UNAUTHORIZED", authCheck.error);
@@ -709,7 +711,9 @@ async function handleApiRequest(req, res) {
 
     try {
       const batchList = Array.isArray(payload) ? payload : (payload && payload.records);
-      const result = inferenceService.predictBatch(batchList);
+      const result = url === '/api/screening/lot'
+        ? require('./early_screening').screenLot(payload.mode, batchList, payload.profile)
+        : inferenceService.predictBatch(batchList);
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(result));
     } catch (err) {

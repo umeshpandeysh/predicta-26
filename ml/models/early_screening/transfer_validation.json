@@ -1,0 +1,111 @@
+{
+  "source_commit": "a5b8e30d35b5e9b244791b5266a1e955a5a0a962",
+  "source_sha256": "b8be04c676f5e1b2cffbc481c8f38ad85d4c1ce0aada668d38b0d1976e365677",
+  "lots": [
+    "LOT01",
+    "LOT09",
+    "LOT10",
+    "LOT12",
+    "LOT14",
+    "LOT17",
+    "LOT24"
+  ],
+  "n": 1449,
+  "target": "Upstream is_defective on every published test part. HOLD and MONITOR count as flagged.",
+  "units": {
+    "iddq": "\u00b5A",
+    "ileak": "\u00b5A",
+    "tpd": "ns"
+  },
+  "systems": {
+    "predicta": {
+      "TP": 42,
+      "FP": 2,
+      "TN": 1345,
+      "FN": 60,
+      "dispositions": {
+        "MONITOR": {
+          "healthy": 2,
+          "defective": 42
+        },
+        "PASS": {
+          "healthy": 1345,
+          "defective": 60
+        }
+      },
+      "mae": {
+        "iddq": 12.016025789226147,
+        "ileak": 2.135495105683598,
+        "tpd": 0.6508323066217344
+      },
+      "missed_by_type": {
+        "latent_drift": 33,
+        "runaway": 27
+      }
+    },
+    "aether_synthetic": {
+      "TP": 101,
+      "FP": 16,
+      "TN": 1331,
+      "FN": 1,
+      "dispositions": {
+        "PASS": {
+          "healthy": 1331,
+          "defective": 1
+        },
+        "REJECT": {
+          "healthy": 16,
+          "defective": 101
+        }
+      },
+      "mae": {
+        "iddq": 0.3406906532208263,
+        "ileak": 0.2409125635763752,
+        "tpd": 0.04295571913602088
+      },
+      "missed_by_type": {
+        "latent_drift": 1
+      }
+    },
+    "aether_published": {
+      "TP": 102,
+      "FP": 172,
+      "TN": 1175,
+      "FN": 0,
+      "dispositions": {
+        "HOLD": {
+          "healthy": 171,
+          "defective": 27
+        },
+        "PASS": {
+          "healthy": 1175,
+          "defective": 0
+        },
+        "REJECT": {
+          "healthy": 1,
+          "defective": 75
+        }
+      },
+      "mae": {
+        "iddq": 0.5144986813836524,
+        "ileak": 0.3026075453387377,
+        "tpd": 0.06508554738946948
+      },
+      "missed_by_type": {}
+    }
+  },
+  "forecast_baselines": {
+    "iddq": {
+      "persistence": 0.7846835989187863,
+      "linear_extrapolation": 1.258815072327905
+    },
+    "ileak": {
+      "persistence": 0.7682559614029628,
+      "linear_extrapolation": 0.7241199478181942
+    },
+    "tpd": {
+      "persistence": 0.10814976661534681,
+      "linear_extrapolation": 0.19292793150467563
+    }
+  }
+}
