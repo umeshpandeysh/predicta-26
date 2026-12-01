@@ -11,7 +11,7 @@
     "LOT24"
   ],
   "n": 1449,
-  "target": "Upstream is_defective on every published test part. HOLD and MONITOR count as flagged.",
+  "target": "Upstream is_defective on every published test part. HOLD and MONITOR count as flagged. DEFER has no forecast and is excluded from TP, FP, TN and FN.",
   "units": {
     "iddq": "\u00b5A",
     "ileak": "\u00b5A",
@@ -19,43 +19,40 @@
   },
   "systems": {
     "predicta": {
-      "TP": 42,
-      "FP": 2,
-      "TN": 1345,
-      "FN": 60,
+      "TP": 0,
+      "FP": 0,
+      "TN": 0,
+      "FN": 0,
       "dispositions": {
-        "MONITOR": {
-          "healthy": 2,
-          "defective": 42
-        },
-        "PASS": {
-          "healthy": 1345,
-          "defective": 60
+        "DEFER": {
+          "healthy": 1347,
+          "defective": 102
         }
       },
       "mae": {
-        "iddq": 12.016025789226147,
-        "ileak": 2.135495105683598,
-        "tpd": 0.6508323066217344
+        "iddq": null,
+        "ileak": null,
+        "tpd": null
       },
-      "missed_by_type": {
-        "latent_drift": 33,
-        "runaway": 27
-      }
+      "missed_by_type": {}
     },
     "aether_synthetic": {
-      "TP": 101,
-      "FP": 16,
-      "TN": 1331,
-      "FN": 1,
+      "TP": 102,
+      "FP": 80,
+      "TN": 1267,
+      "FN": 0,
       "dispositions": {
+        "MONITOR": {
+          "healthy": 80,
+          "defective": 5
+        },
         "PASS": {
-          "healthy": 1331,
-          "defective": 1
+          "healthy": 1267,
+          "defective": 0
         },
         "REJECT": {
-          "healthy": 16,
-          "defective": 101
+          "healthy": 0,
+          "defective": 97
         }
       },
       "mae": {
@@ -63,9 +60,7 @@
         "ileak": 0.2409125635763752,
         "tpd": 0.04295571913602088
       },
-      "missed_by_type": {
-        "latent_drift": 1
-      }
+      "missed_by_type": {}
     },
     "aether_published": {
       "TP": 102,

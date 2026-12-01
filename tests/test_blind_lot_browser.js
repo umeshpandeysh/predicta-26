@@ -35,6 +35,8 @@ async function main() {
     const upload=await page.$('#csv-file-input');
     await upload.uploadFile(path.join(root,'examples/screening/lot048_early.csv'));
     await page.waitForFunction(()=>document.querySelector('#csv-preview-meta').textContent.includes('100 components'));
+    assert.equal(await page.$eval('#screening-profile',el=>el.value),'unqualified');
+    await page.select('#screening-profile','predicta');
     await page.$eval('#btn-run-batch-screening',b=>b.click());
     await page.waitForFunction(()=>!document.querySelector('#screening-results-actions').hidden);
     assert.equal(calls.length,1);
@@ -57,6 +59,25 @@ async function main() {
     await page.waitForFunction(()=>document.querySelector('#screening-eval').textContent.includes('Labelled devices'));
     assert.equal(calls[1].profile,'aether_synthetic');
     assert.equal(await page.$$eval('#forecast-scorecard tbody tr',rows=>rows.length),3);
+    await page.evaluate(()=>window.resetCsvWorkflow());
+    await (await page.$('#csv-file-input')).uploadFile(path.join(root,'examples/screening/lot048_early.csv'));
+    await page.waitForFunction(()=>document.querySelector('#screening-profile').value==='unqualified');
+    await page.$eval('#btn-run-batch-screening',button=>button.click());
+    await page.waitForFunction(()=>document.querySelector('#screening-status').textContent.includes('DEFER 100'));
+    assert.equal(await page.$$eval('#csv-preview-tbody tr',rows=>rows.filter(row=>row.textContent.includes('Withheld')).length),100);
+    await (await page.$('#truth-input')).uploadFile(path.join(root,'examples/screening/lot048_outcomes.csv'));
+    await page.waitForFunction(()=>document.querySelector('#screening-eval').textContent.includes('All 100 decisions were deferred'));
+    assert.equal(await page.$$eval('#forecast-scorecard tbody tr',rows=>rows.length),0);
+    for (const profile of ['aabhas_synthetic','burnin_24f']) {
+      await page.select('#screening-example',profile);
+      await page.$eval('button[onclick*="window.loadScreeningExample"]',button=>button.click());
+      await page.waitForFunction(value=>document.querySelector('#screening-profile').value===value,{},profile);
+      await page.$eval('#btn-run-batch-screening',button=>button.click());
+      await page.waitForFunction(()=>!document.querySelector('#screening-results-actions').hidden);
+      await page.$eval('#benchmark-truth',button=>button.click());
+      await page.waitForFunction(()=>document.querySelector('#screening-eval').textContent.includes('Labelled devices'));
+      assert.equal(await page.$$eval('#forecast-scorecard tbody tr',rows=>rows.length),3);
+    }
     const response=await fetch(base+'/api/components/NO-SUCH-COMPONENT');
     assert.equal(response.status,404);
     console.log('Blind lot file upload, scoring, reveal, reset and unknown-device lookup passed in '+await browser.version());

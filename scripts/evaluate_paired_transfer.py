@@ -14,13 +14,14 @@ from ml.training.train_paired_profile import SOURCE_COMMIT, SOURCE_SHA256
 
 
 def metrics(test, decisions, points):
-    flag = decisions != "PASS"
+    scored = decisions != "DEFER"
+    flag = decisions.isin(["REJECT", "MONITOR", "HOLD"])
     y = test.is_defective
     cm = {
         "TP": int((flag & y).sum()),
         "FP": int((flag & ~y).sum()),
-        "TN": int((~flag & ~y).sum()),
-        "FN": int((~flag & y).sum()),
+        "TN": int((scored & ~flag & ~y).sum()),
+        "FN": int((scored & ~flag & y).sum()),
     }
     return dict(
         **cm,
@@ -28,8 +29,8 @@ def metrics(test, decisions, points):
             band: {cls: int(((decisions == band) & mask).sum()) for cls, mask in (("healthy", ~y), ("defective", y))}
             for band in sorted(set(decisions))
         },
-        mae={c: float(np.mean(abs(points[c] - test[c + "_168h"]))) for c in CHANNELS},
-        missed_by_type=test.loc[y & ~flag, "defect_type"].value_counts().to_dict(),
+        mae={c: float(abs(points[c][scored] - test.loc[scored, c + "_168h"]).mean()) if scored.any() else None for c in CHANNELS},
+        missed_by_type=test.loc[scored & y & ~flag, "defect_type"].value_counts().to_dict(),
     )
 
 
@@ -48,7 +49,7 @@ def score(test, early, name):
     result = pd.DataFrame(outputs).rename(columns={"component_id": "part_id"}).set_index(["lot_id", "part_id"])
     if not result.index.equals(test.index):
         raise ValueError("Scored devices do not match outcomes")
-    points = {c: result.forecasts.map(lambda f: f[c]["predicted_168h"]) for c in CHANNELS}
+    points = {c: result.forecasts.map(lambda f: f[c]["predicted_168h"] if f else np.nan) for c in CHANNELS}
     return metrics(test, result.disposition, points)
 
 
@@ -68,7 +69,7 @@ def evaluate(path):
         source_sha256=SOURCE_SHA256,
         lots=sorted(lots),
         n=len(test),
-        target="Upstream is_defective on every published test part. HOLD and MONITOR count as flagged.",
+        target="Upstream is_defective on every published test part. HOLD and MONITOR count as flagged. DEFER has no forecast and is excluded from TP, FP, TN and FN.",
         units={"iddq": "µA", "ileak": "µA", "tpd": "ns"},
         systems={},
     )
@@ -95,7 +96,9 @@ def evaluate(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv", type=Path)
-    parser.add_argument("--write", action="store_true")
+    output_mode = parser.add_mutually_exclusive_group()
+    output_mode.add_argument("--write", action="store_true")
+    output_mode.add_argument("--report", action="store_true", help="Print a new run without replacing or checking archived results")
     parser.add_argument("--fresh-seed", type=int, help="Verify a regeneration from the pinned upstream simulator")
     args = parser.parse_args()
     if args.fresh_seed is None:
@@ -119,6 +122,6 @@ if __name__ == "__main__":
         dest = OUT / "fresh_family_validation.json"
     if args.write:
         dest.write_text(json.dumps(output, indent=2, allow_nan=False) + "\n")
-    elif json.loads(dest.read_text()) != output:
+    elif not args.report and json.loads(dest.read_text()) != output:
         raise SystemExit("Published transfer results differ")
     print(json.dumps(output, indent=2))

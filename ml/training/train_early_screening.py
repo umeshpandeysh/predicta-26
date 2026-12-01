@@ -114,18 +114,30 @@ def train_snapshot():
     reject_above = float(np.quantile(scores[~cal_labels], .98, method="higher"))
     if pass_below >= reject_above:
         raise ValueError("Calibration has no ordered pass and reject thresholds")
+    # Permit a subset of single-device MONITOR decisions to pass only with strong
+    # peer evidence. Estimate the boundary from development lots only.
+    val_x, enabled = peer_features(val)
+    val_peer = peer.predict_proba(val_x[enabled])[:, 1]
+    val_single = model.predict_proba(val[features])[:, 1][enabled]
+    disagreement = labels(val)[enabled] & (val_single >= low) & (val_single <= high) & (val_peer < pass_below)
+    review_pass_below = float(val_peer[disagreement].min() / 2) if disagreement.any() else 0.0
     save("snapshot_peer.json", dict(features=names, min_group=min_group, scale_floor=scale_floor.tolist(),
                                     base=float(peer._baseline_prediction.item()), trees=export_trees(peer),
-                                    pass_below=pass_below, reject_above=reject_above))
+                                    pass_below=pass_below, reject_above=reject_above, review_pass_below=review_pass_below))
 
-    def dispositions(frame, conservative=True):
+    def dispositions(frame, policy="conservative"):
         single = model.predict_proba(frame[features])[:, 1]
         result = np.where(single < low, "PASS", np.where(single > high, "REJECT", "MONITOR"))
         x, enabled = peer_features(frame)
         if enabled.any():
             score = peer.predict_proba(x[enabled])[:, 1]
             new = np.where(score < pass_below, "PASS", np.where(score > reject_above, "REJECT", "MONITOR"))
-            veto = result[enabled] != "PASS" if conservative else result[enabled] == "REJECT"
+            other = result[enabled]
+            veto = other == "REJECT"
+            if policy == "conservative":
+                veto |= other == "MONITOR"
+            elif policy == "calibrated_review":
+                veto |= (other == "MONITOR") & (score >= review_pass_below)
             new[(new == "PASS") & veto] = "MONITOR"
             result[enabled] = new
         return result
@@ -140,7 +152,8 @@ def train_snapshot():
                 selection_average_precision={k: v[0] for k, v in candidates.items()}, selected_leaves=chosen,
                 tuning_lots=sorted(tune.lot_id.unique()), calibration_lots=sorted(cal.lot_id.unique()),
                 training_rows=len(train), single_calibration=counts(cal), single_test=counts(test),
-                reduced_review_test=summarize(test, dispositions(test, conservative=False)),
+                reduced_review_test=summarize(test, dispositions(test, "reduced_review")),
+                calibrated_review_test=summarize(test, dispositions(test, "calibrated_review")),
                 peer_selection_healthy_flag_rate={k: v[0] for k, v in peer_models.items()}, selected_peer_leaves=winner,
                 calibration=summarize(cal, dispositions(cal)), test_lots=sorted(test.lot_id.unique()),
                 test_by_lot={lot: summarize(test[test.lot_id == lot], test_decision[test.lot_id == lot])
@@ -201,6 +214,7 @@ def train_trajectory():
                          persistence_mae=float(abs(target[test]).mean()),
                          linear_extrapolation_mae=float(abs(np.maximum(0, last + 6 * delta[:, i])[test] - actual[test]).mean()),
                          ridge_mae=float(abs(pred("ridge")[test] - actual[test]).mean()), radius90=radius, coverage90=float((residual[test] <= radius).mean()))
+    model["limits"] = {"iddq": 5000, "ileak": 500, "tpd": 250}
     save("trajectory.json", model)
     sample = wide.loc[wide.lot_id.eq("LOT-SYN-048")]
     keys = ["component_id", "lot_id"]

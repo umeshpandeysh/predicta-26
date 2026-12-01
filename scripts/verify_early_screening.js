@@ -19,10 +19,11 @@ for (const row of parseCsv(read('ml/data/processed/test.csv'))) {
   if (Number(row.burn_in_hour)>=0 && Number(row.burn_in_hour)<=24) group(row.lot_id,row);
 }
 const reduced = structuredClone(snapshot);
+const calibrated = structuredClone(snapshot);
 for (const rows of groups.values()) {
   const input=rows.map(r=>({lot_id:r.lot_id,component_id:r.test_id,burn_in_hour:r.burn_in_hour,
     ...Object.fromEntries(features.map(f=>[f,r[f]]))}));
-  for (const [profile, counts] of [['conservative',snapshot],['reduced_review',reduced]]) {
+  for (const [profile, counts] of [['conservative',snapshot],['reduced_review',reduced],[undefined,calibrated]]) {
     const {results} = screenLot('snapshot',input,profile);
     results.forEach((r,i)=>{
     const t=rows[i];
@@ -32,6 +33,7 @@ for (const rows of groups.values()) {
 }
 assert.deepEqual(snapshot,validation.snapshot.test);
 assert.deepEqual(reduced,validation.snapshot.reduced_review_test);
+assert.deepEqual(calibrated,validation.snapshot.calibrated_review_test);
 groups.clear();
 const isGenerated = process.argv.includes('--v2');
 const sourcePath = isGenerated
@@ -61,7 +63,7 @@ for (const [component_id,h] of chips) {
   truth.latent_168h_failure=Number(target.latent_168h_failure);
   group(lot_id,row); outcomes.push(truth);
 }
-const results=[...groups.values()].flatMap(rows=>screenLot('trajectory',rows).results);
+const results=[...groups.values()].flatMap(rows=>screenLot('trajectory',rows,'predicta').results);
 const trajectory=compareOutcomes({mode:'trajectory',results},outcomes);
 if (!isGenerated) {
   for (const c of keys) assert.ok(Math.abs(trajectory.mae[c]-validation.trajectory.forecasts[c].test_mae)<1e-8);
