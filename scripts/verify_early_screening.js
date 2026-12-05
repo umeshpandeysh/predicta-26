@@ -9,6 +9,13 @@ const {screenLot} = require('../src/api/early_screening');
 const {evaluateComponentState} = require('../src/evaluation/latent_trajectory');
 const validation = require('../ml/models/early_screening/validation.json');
 const features = validation.snapshot.features;
+const {values: options} = require('node:util').parseArgs({options: {
+  v2: {type: 'boolean'}, write: {type: 'boolean'}, 'v2-file': {type: 'string'}
+}});
+const freshFile = options['v2-file'];
+if (freshFile !== undefined && (!freshFile || options.write || options.v2)) {
+  throw new Error('Use --v2-file PATH alone to print results for a fresh draw.');
+}
 const groups = new Map();
 function group(id,r) {
   if (!groups.has(id)) groups.set(id,[]);
@@ -35,11 +42,11 @@ assert.deepEqual(snapshot,validation.snapshot.test);
 assert.deepEqual(reduced,validation.snapshot.reduced_review_test);
 assert.deepEqual(calibrated,validation.snapshot.calibrated_review_test);
 groups.clear();
-const isGenerated = process.argv.includes('--v2');
+const isGenerated = options.v2 || freshFile !== undefined;
 const sourcePath = isGenerated
   ? 'data/synthetic/generated/semiconductor_synthetic_v2_full.csv'
   : 'data/synthetic/semiconductor_synthetic_full.csv';
-const source = read(sourcePath);
+const source = freshFile === undefined ? read(sourcePath) : fs.readFileSync(freshFile, 'utf8');
 const allowed=new Set(require('../ml/data/split_manifest.json').lots.test);
 const chips=new Map();
 for (const row of parseCsv(source)) {
@@ -73,7 +80,19 @@ for (const r of results) counts[r.disposition]=(counts[r.disposition]||0)+1;
 const report = isGenerated
   ? {dataset_sha256:require('node:crypto').createHash('sha256').update(source).digest('hex'),trajectory,trajectory_dispositions:counts}
   : {snapshot,trajectory,trajectory_dispositions:counts};
+if (freshFile !== undefined) {
+  const decisions = new Map(results.map(r => [r.component_id, r.disposition]));
+  const eligible = {healthy: {PASS: 0, MONITOR: 0, REJECT: 0, DEFER: 0},
+                    defective: {PASS: 0, MONITOR: 0, REJECT: 0, DEFER: 0}};
+  for (const row of outcomes) {
+    if (row.passed_24h) {
+      const group = row.latent_168h_failure ? eligible.defective : eligible.healthy;
+      group[decisions.get(row.component_id)]++;
+    }
+  }
+  report.eligible_dispositions = eligible;
+}
 const output = root + '/ml/models/early_screening/' + (isGenerated ? 'generated_v2_validation.json' : 'runtime_validation.json');
-if (process.argv.includes('--write')) fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n');
-else assert.deepEqual(report,JSON.parse(fs.readFileSync(output,'utf8')));
+if (options.write) fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n');
+else if (freshFile === undefined) assert.deepEqual(report,JSON.parse(fs.readFileSync(output,'utf8')));
 console.log(JSON.stringify(report,null,2));

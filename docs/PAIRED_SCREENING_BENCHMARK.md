@@ -42,6 +42,47 @@ The new seeds were selected after fitting and kept on the first draw. The Aabhas
 
 Two additional defective Aabhas devices lacked a complete early pair. They are excluded from the 411. Across four additional AETHER seed holdouts published by the peer, PREDICTA flagged 481/481 with 321 healthy holds and one healthy hard reject. The native system flagged 479/481 with 644 healthy holds and zero healthy hard rejects. The previously published AETHER seed 1739886630 produced 385/385 with 274 healthy holds and zero healthy hard rejects under the revised policy. [Previous seed replay](../ml/models/early_screening/fresh_family_validation.json) · [AETHER’s native seed runs](https://github.com/amol16112005/AETHER-SIH26170/blob/a5b8e30d35b5e9b244791b5266a1e955a5a0a962/models/metrics_seeds.json)
 
+## 5 December 2026 retest
+
+We ran the frozen models from commit [28702a1](https://github.com/umeshpandeysh/predicta-26/commit/28702a15c5065225a37a23ecb33ef4794c47d33d) against new draws from all four simulators. The generator seed was `20261205`. The framed and AETHER draws used all generated lots, excluding AETHER’s fixed worked example. For Aabhas and 24f we used the test-lot partition of the new draw. The scorer saw only the six early readings and the device and lot IDs.
+
+| Family | Lots | Evaluable devices | Defects flagged | Healthy monitored | Healthy rejected |
+|---|---:|---:|---:|---:|---:|
+| Framed v2 | 50 | 4,867 | 112/117 | 16 | 1 |
+| AETHER | 24 | 4,893 | 396/397 | 263 | 1 |
+| Aabhas | 48 | 23,947 | 341/414 | 1,064 | 24 |
+| 24f | 120 | 30,000 | 782/825 | 2,115 | 162 |
+
+Of 5,000 framed devices, 133 already failed the 24 h checks and were ineligible for the latent-failure target. Of 24,000 Aabhas devices, 53 lacked a complete early pair, including one defective device. The single AETHER miss was a runaway defect.
+
+On Aabhas, 68 of the 73 misses were step defects. The other five were four steep drifters and one centre-hider. The simulator records when each step occurred, so we could check whether the jump was visible to the early screen.
+
+| Interval containing the Aabhas step | Rejected | Monitored | Passed |
+|---|---:|---:|---:|
+| 0–24 h | 40 | 0 | 0 |
+| 24–96 h | 0 | 2 | 35 |
+| 96–168 h | 0 | 1 | 33 |
+
+For the same fresh draws, mean absolute forecast error was lower than carrying the 24 h reading forward or extrapolating the first day’s change on all three channels below.
+
+| Family and forecast | IDDQ (µA) | Leakage (µA) | Delay (ns) |
+|---|---:|---:|---:|
+| Aabhas · PREDICTA | 0.4444 | 0.001034 | 0.06267 |
+| Aabhas · carry forward | 0.9472 | 0.002281 | 0.16264 |
+| Aabhas · linear | 2.7296 | 0.006654 | 0.30977 |
+| 24f · PREDICTA | 0.5844 | 0.11252 | 0.13459 |
+| 24f · carry forward | 1.4845 | 0.30359 | 0.24107 |
+| 24f · linear | 2.6192 | 0.45140 | 0.81597 |
+
+To reproduce the framed row, run these commands from the repository root. The verifier prints the fresh result and preserves the archived benchmark. The full CSV in this run had SHA-256 `d76760ce014ba43a324d98abc8523441acd3430fdd850f656cb2a305ffe96e39`.
+
+```bash
+python scripts/generate_synthetic_data.py --seed 20261205 --outdir scratch/retest-20261205
+node scripts/verify_early_screening.js --v2-file scratch/retest-20261205/semiconductor_synthetic_v2_full.csv
+```
+
+For the three external rows, use the pinned source revisions and commands below, substituting `20261205` for both the generation and evaluation seeds. Keep the existing model files. On Aabhas the upstream generator stores the defect type and jump interval in the ground-truth file for analysis after screening.
+
 ## Snapshot review workload
 
 The snapshot workflow scores a separate composite target over 16 ATE measurements. The held-out test has 704 positives and 1,216 negatives in three lots. The calibrated default can clear a single-device MONITOR when its peer score is below half the lowest observed positive disagreement score on development lots. One positive disagreement supplied this boundary, so more independent snapshot lots would strengthen the estimate. A single-device REJECT always vetoes a peer PASS. Fewer than 32 readings in the same lot and checkpoint use the single-device classifier.
