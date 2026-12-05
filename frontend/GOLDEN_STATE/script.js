@@ -5413,7 +5413,7 @@ document.addEventListener("DOMContentLoaded", () => {
     panel.innerHTML = `
       <div style="background:#F8FAFC; border:1px solid #E2E8F0; padding:14px; border-radius:6px; margin-bottom:10px;">
         <div style="font-size:11px; font-weight:700; color:#0F172A; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px;">
-          🤖 AI FORECAST INTERPRETATION ${demoBadge}
+          Forecast interpretation ${demoBadge}
         </div>
         <div style="display:flex; flex-direction:column; gap:6px; font-size:11px; color:#334155; margin-bottom:12px;">
           <div style="display:flex; align-items:center; gap:6px;">
@@ -5426,7 +5426,7 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>
           <div style="display:flex; align-items:center; gap:6px;">
             <span style="color:${exceeded ? '#DC2626' : '#10B981'}; font-weight:700;">${exceeded ? '✕' : '✓'}</span>
-            <span>${exceeded ? 'Qualification criteria violated' : 'Component remains fully qualified'}</span>
+            <span>${exceeded ? 'Forecast exceeds the screening limit' : 'Forecast stays within the screening limit'}</span>
           </div>
         </div>
         <div style="padding:8px 12px; background:#FFFFFF; border-radius:4px; border:1px solid #CBD5E1; font-size:11px;">
@@ -6738,7 +6738,6 @@ window.exportPassportPdf = function() {
       <div><strong>Production Model SHA-256:</strong> ${modelSha}</div>
       <div><strong>Dataset Split Manifest SHA-256:</strong> ${splitSha}</div>
       <div><strong>Decision Engine Version:</strong> 4.0.0_authoritative (Fail-Closed)</div>
-      <div><strong>Deterministic Reproduction:</strong> 100% Guaranteed Bit-for-Bit Parity</div>
     </div>
   </div>
 

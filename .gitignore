@@ -19,11 +19,7 @@ node_modules/
 Thumbs.db
 desktop.ini
 
-# Exclude unrelated directories located in the local folder
-CyberShield-AI-SOC/
-Space_con_Hack_xyz-main/
-sementic-search-main/
-archive_clientforge/
+# Local working files
 BACKLOG.md
 /data/industry_profiles.js
 /data/weights.js

@@ -104,8 +104,6 @@ def test_05_latent_defect_economic_impact():
 def test_06_scorecard_financial_integrity():
     """Verify persisted scorecard contains valid and complete financial evaluations."""
     scorecard_path = BENCHMARK_DIR / "predicta_final_ml_shap_financial_scorecard.json"
-    if not scorecard_path.exists():
-        scorecard_path = BENCHMARK_DIR / "aether_final_scorecard.json"
 
     assert scorecard_path.exists(), "Scorecard must exist"
     with open(scorecard_path, "r", encoding="utf-8") as f:

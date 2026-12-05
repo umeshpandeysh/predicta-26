@@ -101,7 +101,7 @@ The root [`README.md`](README.md) has been upgraded into a comprehensive, SIH-or
 ## 6. GITHUB METADATA & REPOSITORY PRESENTATION
 
 * **Suggested Repository Description:**
-  > `PREDICTA-26 — AI-powered semiconductor burn-in telemetry and latent-defect screening for SIH 2026 PS-170 (ISRO/DoS), combining dynamic outlier detection, physics-aware reliability, 168h prognostics, uncertainty, and digital reliability twins.`
+  > `PREDICTA-26 — semiconductor burn-in telemetry and latent-defect screening for SIH 2026 PS-170 (ISRO/DoS), combining dynamic outlier detection, physics-aware reliability, 168h prognostics, uncertainty, and digital reliability twins.`
 * **Suggested Topics:**
   `smart-india-hackathon`, `sih-2026`, `ps-170`, `semiconductor-reliability`, `burn-in-telemetry`, `latent-defect-screening`, `xgboost`, `digital-twin`, `prognostics`, `isro`
 

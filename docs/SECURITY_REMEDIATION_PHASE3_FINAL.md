@@ -84,7 +84,7 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' '
 
 ## 6. Architecture Limitations & Scalability Enhancements
 
-- **Centralized Distributed Rate-Limiting**: The current production deployment uses proxy-aware sliding window memory rate-limiting per serverless process instance. For multi-region serverless deployments with millions of concurrent requests, a centralized Redis cluster / Upstash KV store (`@upstash/ratelimit`) can be configured seamlessly as a post-Production enterprise scalability enhancement.
+- **Centralized Distributed Rate-Limiting**: The current production deployment uses proxy-aware sliding window memory rate-limiting per serverless process instance. For multi-region serverless deployments with millions of concurrent requests, a centralized Redis cluster / Upstash KV store (`@upstash/ratelimit`) can share request counts across instances.
 
 ---
 

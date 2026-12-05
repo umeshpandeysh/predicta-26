@@ -86,8 +86,6 @@ def test_04_local_single_instance_attribution(explainer, sample_test_df):
 def test_05_shap_artifact_consistency():
     """Verify that persisted scorecard contains valid SHAP results."""
     scorecard_path = BENCHMARK_DIR / "predicta_final_ml_shap_financial_scorecard.json"
-    if not scorecard_path.exists():
-        scorecard_path = BENCHMARK_DIR / "aether_final_scorecard.json"
 
     assert scorecard_path.exists(), "Benchmark scorecard must exist"
     with open(scorecard_path, "r", encoding="utf-8") as f:

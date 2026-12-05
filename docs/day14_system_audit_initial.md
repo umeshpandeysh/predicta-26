@@ -25,13 +25,7 @@ Operating Threshold: `0.45` (STRICTLY PRESERVED)
 
 ---
 
-## 2. Legacy / Submodule Directory
-
-- `CyberShield-AI-SOC/`, `Space_con_Hack_xyz-main/`, `sementic-search-main/`, `archive_clientforge/`: Unrelated legacy submodules ignored by `.vercelignore` and `.gitignore`.
-
----
-
-## 3. Initial System Integrity Status
+## 2. Initial System Integrity Status
 
 1. **Production Pipeline**: `api/index.js` $\to$ `src/api/server.js` $\to$ `src/api/inference.js` $\to$ `ml/models/predicta_final_xgboost.json`.
 2. **Authoritative Operating Threshold**: `0.45` strictly enforced across Node, Python, and frontend clients.

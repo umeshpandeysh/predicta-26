@@ -1,5 +1,5 @@
 {
-  "title": "PREDICTA External Benchmark Parity Optimization Locked-Test Results",
+  "title": "PREDICTA screening thresholds on held-out lots",
   "git_commit": "1eea3da3e36ac09c9867a5c2ba513a54b0d1b839",
   "runtime_environment": {
     "python": "3.12.14",
