@@ -3,25 +3,25 @@
   "source_commit": "a5b8e30d35b5e9b244791b5266a1e955a5a0a962",
   "lots": 24,
   "n": 4805,
-  "model_sha256": "08647ee591953a3f58160d66fbb917d26d3e911ab1d169a487108780aaefa0de",
+  "model_sha256": "e8a1cf6f1f4e66d87ba55a76d5092a8788544986ac615436ad415eb80b48f2ca",
   "data_sha256": "bfbf7d1a380bcbdb5c8871e52a9f6dca704cb0dbd66a86e2cc1e70976fa52293",
   "result": {
     "TP": 385,
-    "FP": 58,
-    "TN": 4362,
+    "FP": 274,
+    "TN": 4146,
     "FN": 0,
     "dispositions": {
       "MONITOR": {
-        "healthy": 6,
-        "defective": 0
+        "healthy": 274,
+        "defective": 26
       },
       "PASS": {
-        "healthy": 4362,
+        "healthy": 4146,
         "defective": 0
       },
       "REJECT": {
-        "healthy": 52,
-        "defective": 385
+        "healthy": 0,
+        "defective": 359
       }
     },
     "mae": {

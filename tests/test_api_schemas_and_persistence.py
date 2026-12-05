@@ -203,7 +203,7 @@ def test_blind_lot_matches_deployed_scorer(client):
     root = Path(__file__).resolve().parents[1]
     with (root / "examples/screening/lot048_early.csv").open() as source:
         rows = list(csv.DictReader(source))
-    payload = {"mode": "trajectory", "records": rows}
+    payload = {"mode": "trajectory", "profile": "predicta", "records": rows}
     expected = json.loads(subprocess.check_output(
         ["node", str(root / "src/api/early_screening.js")], input=json.dumps(payload).encode()
     ))

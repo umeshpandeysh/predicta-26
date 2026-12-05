@@ -723,8 +723,14 @@
             <div style="margin-top:16px; padding-top:14px; border-top:1px solid #D8E5EF; font-size:13.5px; color:#475569;">
               <span>Quick Test Batches:</span>
               <button class="btn btn-sm btn-outline" onclick="window.downloadSampleCSV()" style="margin-left:8px; font-size:12.5px;">📥 Download Sample CSV</button>
-              <button class="btn btn-sm btn-outline" onclick="window.loadBenchmarkCSV('LOT-SYN-048')" style="margin-left:6px; font-size:12.5px;">⚡ Load Benchmark Lot 048</button>
-              <button class="btn btn-sm btn-outline" onclick="window.loadAetherCSV()">Load AETHER synthetic lot 01</button>
+              <label for="screening-example">Sample lot</label>
+              <select id="screening-example">
+                <option value="predicta">PREDICTA framed lot 048</option>
+                <option value="aether_synthetic">AETHER lot 01</option>
+                <option value="aabhas_synthetic">Aabhas lot 192</option>
+                <option value="burnin_24f">24f test lot</option>
+              </select>
+              <button class="btn btn-sm btn-outline" onclick="window.loadScreeningExample(document.getElementById('screening-example').value)">Load sample lot</button>
             </div>
           </div>
 

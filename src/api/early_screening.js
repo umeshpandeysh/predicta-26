@@ -6,10 +6,9 @@ const peerModel = require('../../ml/models/early_screening/snapshot_peer.json');
 const {PHYSICAL_BOUNDARIES} = require('../ingestion/data_quality_gate');
 const family = require('./paired_profile');
 const {median} = family;
-const {channels, early} = trajectory;
-const limits = {iddq: 5000, ileak: 500, tpd: 250};
-const screeningVersion = 'early-screening-2';
-const modelDigest = createHash('sha256').update(JSON.stringify([screeningVersion, trajectory, snapshot, peerModel, family.profile])).digest('hex');
+const {channels, early, limits} = trajectory;
+const screeningVersion = 'early-screening-3';
+const modelDigest = createHash('sha256').update(JSON.stringify([screeningVersion, trajectory, snapshot, peerModel, family.profiles])).digest('hex');
 
 function number(value, name) {
   if (!['number', 'string'].includes(typeof value) || String(value).trim() === '' || !Number.isFinite(Number(value))) {
@@ -97,7 +96,10 @@ function scoreSnapshot(row, groupSize, ref, policy) {
   const peer = evaluateSnapshotModel(peerModel, [...row.values,...deviations,...scaled]);
   const other = peer.path_evidence.splice(12);
   peer.remaining_log_odds_contribution = other.reduce((sum,item)=>sum+item.log_odds_contribution,0);
-  const conflict = peer.disposition === 'PASS' && (single.disposition === 'REJECT' || (policy === 'conservative' && single.disposition === 'MONITOR'));
+  const holdDisagreement = policy === 'conservative' ||
+    (policy === 'calibrated_review' && peer.probability >= peerModel.review_pass_below);
+  const conflict = peer.disposition === 'PASS' &&
+    (single.disposition === 'REJECT' || (single.disposition === 'MONITOR' && holdDisagreement));
   return {...result, ...peer, disposition:conflict ? 'MONITOR' : peer.disposition, model_path:'lot_checkpoint',
     single_disposition:single.disposition,
     reasons:[conflict ? 'Lot model passed a device flagged by the single-device model. Inspect the disagreement.' :
@@ -108,11 +110,11 @@ function screenLot(mode, records, profile) {
   if (!['trajectory','snapshot'].includes(mode)) throw new Error('Choose trajectory or snapshot screening');
   if (!Array.isArray(records) || !records.length || records.length > 1000) throw new Error('Supply 1 to 1000 components per upload');
   const paired = mode === 'trajectory';
-  profile = profile === undefined ? (paired ? 'predicta' : 'conservative') : profile;
-  if (!(paired ? ['predicta','aether_synthetic'] : ['conservative','reduced_review']).includes(profile)) {
+  profile = profile === undefined ? (paired ? 'unqualified' : 'calibrated_review') : profile;
+  if (!(paired ? ['predicta','unqualified',...Object.keys(family.profiles)] : ['conservative','reduced_review','calibrated_review']).includes(profile)) {
     throw new Error('Invalid profile for '+mode+' screening');
   }
-  const externalFamily = profile === 'aether_synthetic';
+  const fitted = Object.hasOwn(family.profiles, profile) ? family.profiles[profile] : null;
   const fields = paired ? early : snapshot.features;
   const allowed = new Set(['component_id','lot_id',...fields,...(paired ? [] : ['burn_in_hour'])]);
   const lots = new Map();
@@ -147,27 +149,46 @@ function screenLot(mode, records, profile) {
       return row;
     } catch(err) { throw new Error('Row ' + (i+2) + ': ' + err.message); }
   });
-  const buildReference = externalFamily ? family.reference : paired ? reference : snapshotReference;
-  const refs = new Map([...lots].map(([id, group]) => [id, buildReference(group)]));
+  const refs = new Map();
+  const deferred = new Map();
+  const outsideTrainingRange = [];
+  for (const [id, group] of lots) {
+    if (!paired) {
+      refs.set(id, snapshotReference(group));
+      continue;
+    }
+    if (profile === 'unqualified') {
+      deferred.set(id, 'No qualified component family selected.');
+      continue;
+    }
+    const model = fitted || trajectory;
+    const outside = early.filter((_,i) => {
+      const typical = median(group.map(row => row.values[i]));
+      return typical < model.support_min[i] || typical > model.support_max[i];
+    });
+    if (outside.length) {
+      outsideTrainingRange.push({lot_id:id, fields:outside});
+      deferred.set(id, 'Lot median outside the selected family range for '+outside.join(', ')+'.');
+    } else if (fitted && group.length < fitted.min_peers) {
+      deferred.set(id, 'Selected profile requires at least '+fitted.min_peers+' devices per lot.');
+    } else {
+      refs.set(id, fitted ? family.reference(group, fitted) : reference(group));
+    }
+  }
   const results = rows.map(row => {
     const size = lots.get(row.group).length;
+    if (deferred.has(row.group)) {
+      return {component_id:row.component_id, lot_id:row.lot_id, disposition:'DEFER',
+        lot_reference_size:size, lot_reference_status:'UNQUALIFIED', forecasts:null,
+        reasons:[deferred.get(row.group), 'Continue burn-in and remeasure at the next checkpoint.']};
+    }
     const ref = refs.get(row.group);
-    if (externalFamily) return family.score(row,ref,size);
+    if (fitted) return family.score(row,ref,size,fitted);
     return paired ? forecast({...row, lot_size:size}, ref) : scoreSnapshot(row, size, ref, profile);
   });
   const counts = {PASS:0,MONITOR:0,REJECT:0};
+  if (deferred.size) counts.DEFER = 0;
   for (const r of results) counts[r.disposition]++;
-  const outsideTrainingRange = [];
-  if (paired) {
-    const fitted = externalFamily ? family.profile : trajectory;
-    for (const [lot, group] of lots) {
-      const outside = early.filter((_,i) => {
-        const typical = median(group.map(r=>r.values[i]));
-        return typical < fitted.support_min[i] || typical > fitted.support_max[i];
-      });
-      if (outside.length) outsideTrainingRange.push({lot_id:lot, fields:outside});
-    }
-  }
   const receipt = createHash('sha256').update(JSON.stringify([modelDigest,mode,profile,records,results])).digest('hex');
   const revision = process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || '';
   return {mode,profile,outside_training_range:outsideTrainingRange,screening_version:screeningVersion, model_sha256:modelDigest,
