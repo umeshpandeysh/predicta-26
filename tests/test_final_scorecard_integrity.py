@@ -78,10 +78,8 @@ def test_03_scorecard_top_level_sections(scorecard_data):
         "multi_seed",
         "latent_defect",
         "regression",
-        "aether_reported_reference",
         "limitations",
         "integrity",
-        "final_claim_status",
     ]
     for sec in required_sections:
         assert sec in scorecard_data, f"Missing required section: {sec}"

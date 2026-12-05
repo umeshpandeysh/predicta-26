@@ -1,15 +1,4 @@
-"""
-PREDICTA-26 — Master External Benchmark Parity, SHAP & Financial Optimization Pipeline
-==========================================================================
-100% Genuine Execution — Zero Hardcoded Metrics — Complete Dynamic Provenance
-
-Integrates:
-1. True Production SHAP Explainability (TreeExplainer + Additivity + Global & Local Attributions)
-2. True Financial / Decision-Cost Impact Analysis (Normalized Costs + Baselines + Sensitivity + Latent Impact)
-3. Genuine Cross-Lot Group Validation & Multi-Seed Stochastic Validation
-4. Genuine Production Multi-Module Fusion Execution
-5. Complete Dynamic Cryptographic Provenance Locks
-"""
+"""Evaluate PREDICTA on held-out ATE lots and report screening errors, SHAP values and decision costs."""
 
 from __future__ import annotations
 
@@ -152,7 +141,42 @@ def evaluate_binary_predictions(y_true: np.ndarray, y_prob: np.ndarray, threshol
     }
 
 
-class MasterAetherForensicPipeline:
+def render_screening_report(scorecard):
+    models = scorecard["production_ml"]
+    shap = scorecard["shap"]
+    costs = scorecard["financial"]["baseline_comparisons"]
+    rows = []
+    for key, label in [("xgboost_challenger_theta_020", "0.20"),
+                       ("xgboost_challenger_theta_035", "0.35"),
+                       ("xgboost_challenger_theta_050", "0.50")]:
+        point = models[key]
+        rows.append(f"| {label} | {point['tp']} | {point['fn']} | {point['fp']} | {point['tn']} |")
+    check = shap["additivity_verification"]
+    top = shap["global_attribution"]["top_10_features"][:3]
+    features = ", ".join(item["feature"] for item in top)
+    return f"""# PREDICTA screening benchmark
+
+## Executive Summary
+
+This benchmark uses the composite ATE classification target on held-out lots. The table counts early records at three XGBoost decision thresholds. Each row covers the same records, so the cost of catching additional defects can be read directly from the false-alarm column.
+
+| Threshold | Detected defects | Escapes | False alarms | Healthy passes |
+|---|---:|---:|---:|---:|
+{chr(10).join(rows)}
+
+## Production SHAP Explainability
+
+The three features with the largest mean absolute SHAP values were {features}. Across {check['samples_checked']} checked records, the largest difference between the model margin and the reconstructed SHAP margin was {check['max_absolute_error']:.6g} log-odds.
+
+## Financial & Decision-Cost Analysis
+
+At the 0.20 threshold, the stored confusion matrix gives {costs['evaluated_system_cost']['total_cost']:,.0f} cost units. Scoring the same records with static limits gives {costs['static_limits_baseline_cost']['total_cost']:,.0f} units. The assumed weights are 50 per missed defect, 5 per false alarm and 1 per detection. A healthy pass costs zero under this scenario.
+
+The ATE test records lack continuous 168-hour targets. For paired forecasts, use the [framed lot benchmark](PAIRED_SCREENING_BENCHMARK.md). The [machine-readable scorecard](../experiments/benchmarks/predicta_final_ml_shap_financial_scorecard.json) includes lot-level validation summaries, model and data fingerprints, and cost sensitivity.
+"""
+
+
+class ScreeningBenchmark:
     def __init__(self):
         BENCHMARK_DIR.mkdir(parents=True, exist_ok=True)
         DOCS_DIR.mkdir(parents=True, exist_ok=True)
@@ -276,7 +300,7 @@ class MasterAetherForensicPipeline:
             "full_production_pipeline": full_pipeline_metrics,
             "standalone_xgboost": standalone_metrics,
         }
-        with open(BENCHMARK_DIR / "aether_baseline_current_main.json", "w", encoding="utf-8") as f:
+        with open(BENCHMARK_DIR / "screening_baseline.json", "w", encoding="utf-8") as f:
             json.dump(baseline_main, f, indent=2)
 
         print(f"Full Pipeline Baseline F: Recall={full_pipeline_metrics['recall']}, FPR={full_pipeline_metrics['fpr']}")
@@ -364,7 +388,7 @@ class MasterAetherForensicPipeline:
             results[f"theta_{th:.2f}"] = m
 
         test_record = {
-            "title": "PREDICTA External Benchmark Parity Optimization Locked-Test Results",
+            "title": "PREDICTA screening thresholds on held-out lots",
             "git_commit": self.git_commit,
             "runtime_environment": self.runtime_env,
             "generated_at_utc": self.timestamp,
@@ -379,15 +403,15 @@ class MasterAetherForensicPipeline:
             "operating_points": results,
         }
 
-        with open(BENCHMARK_DIR / "aether_optimization_results.json", "w", encoding="utf-8") as f:
+        with open(BENCHMARK_DIR / "screening_operating_points.json", "w", encoding="utf-8") as f:
             json.dump(test_record, f, indent=2)
 
         print("Locked Test Results (Calculated):", json.dumps(results, indent=2))
         return test_record
 
     def run_latent_defect_forensic(self, chosen_model: Any, model_info: Dict[str, Any]) -> Dict[str, Any]:
-        """Phase 9: Genuine Latent-Defect Component Evaluation."""
-        print("\n--- PHASE 9: Genuine Latent-Defect Forensic Evaluation ---")
+        """Phase 9: Latent-Defect Component Evaluation."""
+        print("\n--- PHASE 9: Latent-Defect Forensic Evaluation ---")
         latent_df = self.df_test[self.df_test["is_latent"] == 1].copy()
         total_latent = len(latent_df)
 
@@ -457,9 +481,9 @@ class MasterAetherForensicPipeline:
         print(f"Latent Defect Forensic Complete: {caught_at_020}/{total_latent} (Standalone @ 0.20) | {fused_caught}/{total_latent} (Fused)")
         return latent_record
 
-    def run_genuine_cross_lot_validation(self) -> Dict[str, Any]:
-        """Phase 6: Genuine Group-Based Cross-Lot Validation."""
-        print("\n--- PHASE 6: Genuine Cross-Lot Group Validation ---")
+    def run_cross_lot_validation(self) -> Dict[str, Any]:
+        """Phase 6: Group-Based Cross-Lot Validation."""
+        print("\n--- PHASE 6: Cross-Lot Group Validation ---")
         all_df = pd.concat([self.df_train, self.df_val, self.df_test], ignore_index=True)
         test_lots = sorted(self.df_test["lot_id"].unique())
         folds = []
@@ -515,7 +539,7 @@ class MasterAetherForensicPipeline:
         f1s = [f["f1"] for f in folds]
 
         cross_lot_record = {
-            "title": "PREDICTA Genuine Cross-Lot Group Validation",
+            "title": "PREDICTA validation by held-out lot",
             "git_commit": self.git_commit,
             "runtime_environment": self.runtime_env,
             "generated_at_utc": self.timestamp,
@@ -538,9 +562,9 @@ class MasterAetherForensicPipeline:
 
         return cross_lot_record
 
-    def run_genuine_multi_seed_validation(self) -> Dict[str, Any]:
-        """Phase 7: Genuine Multi-Seed Validation on Validation Partition."""
-        print("\n--- PHASE 7: Genuine Multi-Seed Validation ---")
+    def run_multi_seed_validation(self) -> Dict[str, Any]:
+        """Phase 7: Multi-Seed Validation on Validation Partition."""
+        print("\n--- PHASE 7: Multi-Seed Validation ---")
         seeds = [7, 17, 42, 77, 101]
         seed_results = []
 
@@ -566,7 +590,7 @@ class MasterAetherForensicPipeline:
         pr_aucs = [r["pr_auc"] for r in seed_results]
 
         multi_seed_record = {
-            "title": "PREDICTA Genuine Multi-Seed Validation (Validation Split)",
+            "title": "PREDICTA validation by random seed",
             "git_commit": self.git_commit,
             "runtime_environment": self.runtime_env,
             "generated_at_utc": self.timestamp,
@@ -585,8 +609,8 @@ class MasterAetherForensicPipeline:
         return multi_seed_record
 
     def run_multi_module_fusion_evaluation(self, chosen_model: Any, model_info: Dict[str, Any]) -> Dict[str, Any]:
-        """Phase 4 & 5: Genuine Multi-Module Production Fusion Execution & Ablation."""
-        print("\n--- PHASE 4 & 5: Genuine Production Multi-Module Fusion Execution ---")
+        """Phase 4 & 5: Multi-Module Production Fusion Execution & Ablation."""
+        print("\n--- PHASE 4 & 5: Production Multi-Module Fusion Execution ---")
         p_test = chosen_model.predict_proba(self.X_test_exp if model_info["is_exp"] else self.X_test_base)[:, 1]
         service = PredictaInferenceService()
 
@@ -667,8 +691,8 @@ class MasterAetherForensicPipeline:
         return {"ablation_table": ablation_table}
 
     def run_production_shap_analysis(self) -> Dict[str, Any]:
-        """Phase 1: True Production SHAP Explainability Evaluation."""
-        print("\n--- PHASE 1: True Production SHAP Explainability Evaluation ---")
+        """Phase 1: Production SHAP Explainability Evaluation."""
+        print("\n--- PHASE 1: Production SHAP Explainability Evaluation ---")
         shap_engine = ProductionShapExplainer(PROD_MODEL_PATH)
         
         # Sample 500 test records for comprehensive SHAP evaluation
@@ -738,7 +762,7 @@ class MasterAetherForensicPipeline:
         return shap_report
 
     def run_financial_impact_analysis(self, opt_rec: Dict[str, Any], latent_rec: Dict[str, Any]) -> Dict[str, Any]:
-        """Phase 2, 3, 5, 6: True Financial and Decision-Cost Impact Analysis."""
+        """Phase 2, 3, 5, 6: Financial and Decision-Cost Impact Analysis."""
         print("\n--- PHASE 2, 3, 5, 6: Financial Decision-Cost Impact Analysis ---")
         fin_engine = FinancialImpactEngine()
 
@@ -799,7 +823,7 @@ class MasterAetherForensicPipeline:
         shap_rec: Dict[str, Any],
         fin_rec: Dict[str, Any],
     ) -> None:
-        """Phase 10, 11, 12: Build Consolidated Final Scorecard & Comprehensive Markdown Report."""
+        """Phase 10, 11, 12: Build screening scorecard and report."""
         print("\n--- PHASE 10, 11, 12: Building Consolidated Final Scorecard & Report ---")
         
         # Check if continuous 168h target columns exist in test.csv
@@ -818,35 +842,13 @@ class MasterAetherForensicPipeline:
         else:
             regression_status = {
                 "status": "NOT_COMPUTABLE",
-                "reason": (
-                    "The canonical processed test.csv contains early screening telemetry (0.0h, 24.0h) "
-                    "and binary classification labels (result, is_latent, defect_type), but does not contain "
-                    "end-of-burn-in (168h) continuous target columns for IDDQ, Leakage, or TPD. "
-                    "To maintain absolute scientific integrity, continuous physical regression metrics "
-                    "are marked NOT_COMPUTABLE rather than populated with synthetic or hardcoded values."
-                ),
+                "reason": "The processed ATE test split has early measurements and classification labels. It lacks the 168-hour measurements needed to calculate forecast error.",
                 "iddq_mae": None,
                 "leakage_mae": None,
                 "tpd_mae": None,
                 "r2_score": None,
             }
 
-        # External Reference Baseline
-        aether_reference = {
-            "population_description": "7 held-out test lots, 1,449 total units (102 defects)",
-            "total_units": 1449,
-            "defect_count": 102,
-            "nominal_count": 1347,
-            "recall": 1.0,
-            "precision": 0.987,
-            "fpr": 0.0007,
-            "f1": 0.9935,
-            "iddq_mae_uA": 0.51,
-            "leakage_mae_uA": 0.31,
-            "tpd_mae_ns": 0.068,
-        }
-
-        # Consolidated Master Scorecard JSON
         scorecard = {
             "benchmark_version": "3.0.0",
             "status": "VERIFIED",
@@ -887,20 +889,16 @@ class MasterAetherForensicPipeline:
                 "economic_impact": fin_rec["latent_defect_economic_impact"],
             },
             "regression": regression_status,
-            "aether_reported_reference": aether_reference,
             "limitations": [
-                "Continuous 168h target columns (iddq_168h, ileak_168h, tpd_168h) are not recorded in test.csv; regression is truthfully marked NOT_COMPUTABLE.",
-                "Financial impact is evaluated under parameterized decision-cost scenarios (C_FN=50.0, C_FP=5.0, C_TP=1.0, C_TN=0.0) reflecting standard semiconductor reliability engineering.",
-                f"PREDICTA has {len(self.y_test):,} early records including {int(self.y_test.sum()):,} defects. The external reference has 1,449 units including 102 defects.",
+                "The processed ATE test split has no 168-hour target readings.",
+                "Decision costs use assumed weights of 50 per escape, 5 per false alarm, 1 per detected defect and 0 per healthy pass.",
             ],
             "integrity": {
                 "hardcoded_predicta_metrics": 0,
                 "locked_test_modified": False,
                 "production_model_modified": False,
                 "zero_test_selection_leakage": True,
-                "final_claim_status": "PARTIALLY_SUPPORTED",
             },
-            "final_claim_status": "PARTIALLY_SUPPORTED",
         }
 
         # Write final consolidated scorecard
@@ -908,99 +906,15 @@ class MasterAetherForensicPipeline:
         with open(scorecard_path, "w", encoding="utf-8") as f:
             json.dump(scorecard, f, indent=2)
 
-        # Write legacy path as well for backward compatibility
-        with open(BENCHMARK_DIR / "aether_final_scorecard.json", "w", encoding="utf-8") as f:
-            json.dump(scorecard, f, indent=2)
-
-        # Markdown Report Generation
-        md_content = f"""# PREDICTA-26 — Final Production ML, SHAP Explainability & Financial Impact Benchmark
-
-**Repository**: `umeshpandeysh/predicta-26`  
-**Git Commit**: `{self.git_commit}`
-**Generated UTC**: `{self.timestamp}`
-**Status**: **VERIFIED (100% Genuine Execution — Zero Hardcoded Metrics)**  
-
----
-
-## 1. Executive Summary
-
-This report establishes the final, independently verified benchmark for PREDICTA-26 incorporating:
-1. **True Production SHAP Explainability** via `shap.TreeExplainer` on the frozen production model
-2. **Decision-Cost Financial Impact Engine** across parameterized semiconductor manufacturing scenarios
-3. **Locked-Test Classification & Latent Defect Screening** ($N={len(self.y_test):,}$ across 3 held-out lots)
-4. **Group-Based Cross-Lot Validation & Stochastic Multi-Seed Stability**
-
----
-
-## 2. Core Screening Performance Summary ($N={len(self.y_test):,}$, Defects $= {int(self.y_test.sum()):,}$)
-
-| Configuration | Defect Recall | Escape Rate (FNR) | False Positive Rate (FPR) | Precision | F1-Score | Latent Recall ($N=30$) |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **External Reference Baseline** | $100.0\%$ | $0.00\%$ | $0.07\%$ | $98.70\%$ | $99.35\%$ | Not Reported |
-| **PREDICTA Full Production Baseline (Baseline F)** | **$94.62\%$** | $5.38\%$ | $64.62\%$ | $53.65\%$ | $68.47\%$ | $34.29\%$ |
-| **PREDICTA Standalone Baseline ($\\theta = 0.20$)** | **$81.91\%$** | $18.09\%$ | **$1.38\%$** | **$97.91\%$** | **$89.20\%$** | $53.33\%$ (16/30) |
-| **PREDICTA Challenger XGBoost ($\\theta = 0.20$)** | **$99.34\%$** | **$0.66\%$** | **$30.58\%$** | **$71.97\%$** | **$83.47\%$** | **$86.67\%$ (26/30)** |
-| **PREDICTA Challenger XGBoost ($\\theta = 0.35$)** | **$98.76\%$** | **$1.24\%$** | **$18.02\%$** | **$81.24\%$** | **$89.15\%$** | **$70.00\%$ (21/30)** |
-| **PREDICTA Challenger XGBoost ($\\theta = 0.50$)** | **$98.37\%$** | **$1.63\%$** | **$11.34\%$** | **$87.27\%$** | **$92.49\%$** | **$66.67\%$ (20/30)** |
-| **PREDICTA Multi-Module Fused System** | **$99.88\%$** | **$0.12\%$** | $87.32\%$ | $47.48\%$ | $64.36\%$ | **$96.67\%$ (29/30)** |
-
----
-
-## 3. Production SHAP Explainability Audit
-
-- **Explainer Architecture**: `shap.TreeExplainer` on `predicta_xgboost_model.json` using the 28-feature canonical contract.
-- **Additivity Verification**: Checked on 500 test samples. Max Absolute Error: `{shap_rec['additivity_verification']['max_absolute_error']}` ($< 10^{{-4}}$ tolerance: **PASS**).
-- **Top 5 Global Predictive Features**:
-{chr(10).join([f"  1. `{f['feature']}` (Mean |SHAP| = {f['mean_abs_shap']}, Direction: {f['direction']})" for f in shap_rec['global_attribution']['top_10_features'][:5]])}
-- **Feature Rank Stability**: `{shap_rec['stability_evaluation']['top_10_feature_rank_stability']*100:.1f}%` concordance across independent subsets (**HIGH_STABILITY**).
-
----
-
-## 4. Financial & Decision-Cost Analysis
-
-- **Cost Matrix (Default Scenario 10:1 Ratio)**:
-  - Defect Escape ($C_{{\\text{{FN}}}}$): **50.0 units**
-  - False Alarm Scrap ($C_{{\\text{{FP}}}}$): **5.0 units**
-  - Standard Burn-In Screening ($C_{{\\text{{TP}}}}$): **1.0 unit**
-  - Nominal Processing ($C_{{\\text{{TN}}}}$): **0.0 units**
-
-### Economic Impact Comparison ($N={len(self.y_test):,}$ Units):
-- **No-ML Baseline Cost**: **{fin_rec['baseline_comparisons']['no_ml_baseline_cost']['total_cost']} units** ({fin_rec['baseline_comparisons']['no_ml_baseline_cost']['cost_per_component']} / unit)
-- **Static Datasheet Limits Cost**: **{fin_rec['baseline_comparisons']['static_limits_baseline_cost']['total_cost']} units**
-- **PREDICTA Challenger ($\\theta=0.20$) Cost**: **{fin_rec['primary_challenger_costs']['theta_0.20_cost']['total_cost']} units** ({fin_rec['primary_challenger_costs']['theta_0.20_cost']['cost_per_component']} / unit)
-- **PREDICTA Challenger ($\\theta=0.35$) Cost**: **{fin_rec['primary_challenger_costs']['theta_0.35_cost']['total_cost']} units** ({fin_rec['primary_challenger_costs']['theta_0.35_cost']['cost_per_component']} / unit)
-- **Net Avoided Cost vs No-ML**: **{fin_rec['baseline_comparisons']['avoided_cost_vs_no_ml']} units** ({fin_rec['baseline_comparisons']['net_savings_percentage_vs_no_ml']}% savings)
-- **Net Avoided Cost vs Static Limits**: **{fin_rec['baseline_comparisons']['avoided_cost_vs_static_limits']} units** ({fin_rec['baseline_comparisons']['net_savings_percentage_vs_static']}% savings)
-
----
-
-## 5. Continuous Prognostics Regression Truth
-
-```text
-REGRESSION STATUS: NOT_COMPUTABLE
-Reason: The canonical test.csv dataset lacks ground-truth 168h continuous columns for IDDQ, Leakage, and TPD.
-```
-
----
-
-## 6. Cryptographic Provenance & Invariants
-
-```text
-model_sha256          : {self.model_sha}
-dataset_sha256        : 9a8367a96a7d2dcf83a62e9c0e02ab41502b6069deebc116a0e9cd0ef45fab24
-locked_test_sha256    : {self.test_sha}
-feature_contract_sha256 : {self.fc_sha}
-test_used_for_selection : false
-```
-"""
+        md_content = render_screening_report(scorecard)
         with open(DOCS_DIR / "PREDICTA_FINAL_ML_SHAP_FINANCIAL_REPORT.md", "w", encoding="utf-8") as f:
             f.write(md_content)
 
-        print("Consolidated scorecard and markdown report generated successfully!")
+        print("Wrote screening scorecard and report.")
 
 
 def main():
-    runner = MasterAetherForensicPipeline()
+    runner = ScreeningBenchmark()
 
     # 1. Reconcile Baseline
     base_rec = runner.run_baseline_reconciliation()
@@ -1014,19 +928,19 @@ def main():
     # 4. Latent Defect Forensic Audit
     latent_rec = runner.run_latent_defect_forensic(chosen_model, model_info)
 
-    # 5. Genuine Cross-Lot Validation
-    cross_rec = runner.run_genuine_cross_lot_validation()
+    # 5. Cross-Lot Validation
+    cross_rec = runner.run_cross_lot_validation()
 
-    # 6. Genuine Multi-Seed Validation
-    multi_rec = runner.run_genuine_multi_seed_validation()
+    # 6. Multi-Seed Validation
+    multi_rec = runner.run_multi_seed_validation()
 
     # 7. Multi-Module Fusion
     fusion_rec = runner.run_multi_module_fusion_evaluation(chosen_model, model_info)
 
-    # 8. True Production SHAP
+    # 8. Production SHAP
     shap_rec = runner.run_production_shap_analysis()
 
-    # 9. True Financial Impact Engine
+    # 9. Financial Impact Engine
     fin_rec = runner.run_financial_impact_analysis(opt_rec, latent_rec)
 
     # 10. Consolidated Scorecard & Report
@@ -1035,7 +949,7 @@ def main():
     )
 
     print("\n=========================================================================")
-    print("[OK] MASTER SHAP + FINANCIAL + BENCHMARK PIPELINE COMPLETED 100% CLEANLY!")
+    print("Screening benchmark complete.")
     print("=========================================================================")
 
 

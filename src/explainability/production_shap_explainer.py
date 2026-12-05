@@ -1,5 +1,5 @@
 """
-PREDICTA-26 — True Production SHAP Explainability Engine
+PREDICTA-26 — SHAP explanations for the production XGBoost model
 ========================================================
 Executes genuine SHAP (SHapley Additive exPlanations) using shap.TreeExplainer
 directly on the frozen production XGBoost model with the canonical feature contract.

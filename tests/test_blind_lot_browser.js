@@ -51,15 +51,6 @@ async function main() {
     assert.equal(calls.length,1);
     await page.evaluate(()=>window.resetCsvWorkflow());
     assert.ok(await page.$eval('#screening-results-actions',el=>el.hidden));
-    await page.evaluate(()=>window.loadAetherCSV());
-    await page.waitForFunction(()=>document.querySelector('#screening-profile').value==='aether_synthetic');
-    await page.$eval('#btn-run-batch-screening',b=>b.click());
-    await page.waitForFunction(()=>!document.querySelector('#screening-results-actions').hidden);
-    await page.$eval('#benchmark-truth',b=>b.click());
-    await page.waitForFunction(()=>document.querySelector('#screening-eval').textContent.includes('Labelled devices'));
-    assert.equal(calls[1].profile,'aether_synthetic');
-    assert.equal(await page.$$eval('#forecast-scorecard tbody tr',rows=>rows.length),3);
-    await page.evaluate(()=>window.resetCsvWorkflow());
     await (await page.$('#csv-file-input')).uploadFile(path.join(root,'examples/screening/lot048_early.csv'));
     await page.waitForFunction(()=>document.querySelector('#screening-profile').value==='unqualified');
     await page.$eval('#btn-run-batch-screening',button=>button.click());
@@ -68,14 +59,24 @@ async function main() {
     await (await page.$('#truth-input')).uploadFile(path.join(root,'examples/screening/lot048_outcomes.csv'));
     await page.waitForFunction(()=>document.querySelector('#screening-eval').textContent.includes('All 100 decisions were deferred'));
     assert.equal(await page.$$eval('#forecast-scorecard tbody tr',rows=>rows.length),0);
-    for (const profile of ['aabhas_synthetic','burnin_24f']) {
-      await page.select('#screening-example',profile);
+    await page.setViewport({width:390,height:844,isMobile:true});
+    await page.click('#tab-screening-manual');
+    await page.click('#tab-screening-csv');
+    assert.equal(await page.$eval('#tab-screening-csv',el=>el.getAttribute('aria-pressed')),'true');
+    const options = await page.$$eval('#screening-example option',items=>items.map(item=>item.text));
+    assert.deepEqual(options,['PREDICTA framed lot 048','PREDICTA framed lot 043','PREDICTA framed lot 050']);
+    for (const [lot, defects] of [['048',2],['043',3],['050',6]]) {
+      await page.select('#screening-example','lot'+lot);
       await page.$eval('button[onclick*="window.loadScreeningExample"]',button=>button.click());
-      await page.waitForFunction(value=>document.querySelector('#screening-profile').value===value,{},profile);
+      await page.waitForFunction(id=>document.querySelector('#csv-preview-filename').textContent===id+'_early.csv' &&
+        document.querySelector('#screening-profile').value==='predicta',{},'lot'+lot);
+      assert.deepEqual(await page.$$eval('#screening-profile option',items=>items.map(item=>item.value)),['unqualified','predicta']);
       await page.$eval('#btn-run-batch-screening',button=>button.click());
       await page.waitForFunction(()=>!document.querySelector('#screening-results-actions').hidden);
+      // Changing the menu must not change which outcomes are joined to the saved predictions.
+      await page.select('#screening-example',lot==='048'?'lot043':'lot048');
       await page.$eval('#benchmark-truth',button=>button.click());
-      await page.waitForFunction(()=>document.querySelector('#screening-eval').textContent.includes('Labelled devices'));
+      await page.waitForFunction(n=>document.querySelector('#screening-eval').textContent.includes(n+' defects flagged, 0 escaped'),{},defects);
       assert.equal(await page.$$eval('#forecast-scorecard tbody tr',rows=>rows.length),3);
     }
     const response=await fetch(base+'/api/components/NO-SUCH-COMPONENT');

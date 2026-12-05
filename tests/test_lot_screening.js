@@ -45,16 +45,12 @@ assert.equal(screenLot('snapshot',peers.map((r,i)=>({...r,burn_in_hour:i%2?24:0}
 assert.notEqual(group.receipt,screenLot('snapshot',peers,'reduced_review').receipt);
 assert.equal(screenLot('trajectory',early).counts.DEFER,early.length);
 assert.throws(()=>screenLot('trajectory',early,'typo'),/Invalid profile/);
-assert.equal(screenLot('trajectory',early.slice(0,7),'aether_synthetic').counts.DEFER,7);
 const other = Array.from({length:12},(_,i)=>({component_id:'E'+i,lot_id:'S',iddq_0h:10+i*.1,
   iddq_24h:10.2+i*.1,ileak_0h:8,ileak_24h:8.3,tpd_0h:5,tpd_24h:5.1}));
-const specialised=screenLot('trajectory',other,'aether_synthetic');
 const shifted=screenLot('trajectory',other,'predicta');
 assert.deepEqual(shifted.outside_training_range.map(r=>r.lot_id),['S']);
-assert.equal(specialised.outside_training_range.length,0);
 assert.equal(shifted.counts.DEFER,other.length);
 assert.ok(shifted.results.every(r=>r.disposition==='DEFER' && r.forecasts===null && !('probability' in r)));
-assert.equal(screenLot('trajectory',other.slice(0,7),'aether_synthetic').counts.DEFER,7);
 assert.equal(screenLot('trajectory',early,'unqualified').counts.DEFER,early.length);
 const deferredTruth = other.map(r=>({component_id:r.component_id,lot_id:r.lot_id}));
 const combined = screenLot('trajectory',[...early,...other],'predicta');
@@ -67,21 +63,9 @@ assert.equal(mixed.FP,0);
 const withheld = compareOutcomes(shifted,deferredTruth);
 assert.equal(withheld.mae.iddq,null);
 assert.equal(withheld.TP+withheld.FP+withheld.FN+withheld.TN,0);
-const ordered=screenLot('trajectory',[...other].reverse(),'aether_synthetic');
-assert.deepEqual(ordered.results.reverse(),specialised.results);
-const checked=compareOutcomes(specialised,other.map(r=>({lot_id:r.lot_id,component_id:r.component_id,
-  iddq_168h:12,ileak_168h:9,tpd_168h:6,is_defective:'False'})));
-assert.equal(checked.FP+checked.TN,12);
-assert.ok(Number.isFinite(checked.forecast_comparison.iddq.ridge));
-assert.throws(()=>compareOutcomes(specialised,other.map(r=>({...r,iddq_168h:12,ileak_168h:9,tpd_168h:6}))),/is_defective/);
-// Aabhas may have censored 168 h readings. Its independent label stays scoreable.
-const censoredTruth = other.map(r=>({lot_id:r.lot_id,component_id:r.component_id,
-  iddq_168h:'',ileak_168h:9,tpd_168h:6,is_defective:'False'}));
-const censored = compareOutcomes({...specialised,profile:'aabhas_synthetic'},censoredTruth);
-assert.deepEqual(censored.observed,{iddq:0,ileak:12,tpd:12});
-assert.equal(censored.mae.iddq,null);
-assert.equal(censored.forecast_comparison.iddq.covered,null);
-assert.equal(censored.FP+censored.TN,12);
+const reordered=screenLot('trajectory',[...early].reverse(),'predicta');
+assert.deepEqual(reordered.results.reverse(),run.results);
+assert.throws(()=>compareOutcomes(run,truth.map(r=>({...r,latent_168h_failure:'unknown'}))),/binary/);
 const service=require('../src/api/inference');
 const before=service.totalAnalysesPerformed;
 const test={...row,equipment_id:'EQP-101',test_id:'ATOMIC-VALID',trace_id:'ATOMIC-TRACE'};

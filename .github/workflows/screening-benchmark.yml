@@ -1,4 +1,4 @@
-name: PREDICTA ML Challenger — External Benchmark Parity
+name: Screening benchmark
 
 on:
   push:
@@ -10,8 +10,8 @@ on:
       - main
 
 jobs:
-  benchmark-parity-optimization:
-    name: Verify External Benchmark Parity, SHAP & Financial Intelligence
+  screening-benchmark:
+    name: Evaluate screening, SHAP and decision costs
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -47,13 +47,13 @@ jobs:
         run: |
           node tests/test_latent_trajectory_target.js
 
-      - name: Run Master Benchmark Optimization Pipeline
+      - name: Run screening benchmark
         run: |
-          python ml/experiments/run_master_aether_optimization.py
+          python ml/experiments/run_screening_benchmark.py
 
-      - name: Run Anti-Hardcoding, SHAP & Financial Integrity Test Suites
+      - name: Check benchmark results
         run: |
-          python -m pytest tests/test_shap_integrity.py tests/test_financial_integrity.py tests/test_final_scorecard_integrity.py tests/test_aether_benchmark_integrity.py -v
+          python -m pytest tests/test_shap_integrity.py tests/test_financial_integrity.py tests/test_final_scorecard_integrity.py tests/test_screening_benchmark_integrity.py -v
 
       - name: Run Core Test Suite
         run: |
@@ -64,15 +64,12 @@ jobs:
           python -c "
           import json, os, hashlib
           benchmarks = [
-              'experiments/benchmarks/aether_baseline_current_main.json',
+              'experiments/benchmarks/screening_baseline.json',
               'experiments/benchmarks/baseline_reconciliation.json',
-              'experiments/benchmarks/aether_optimization_results.json',
-              'experiments/benchmarks/model_comparison.json',
+              'experiments/benchmarks/screening_operating_points.json',
               'experiments/benchmarks/latent_defect_forensic_current.json',
               'experiments/benchmarks/latent_defect_case_analysis.json',
               'experiments/benchmarks/cross_lot_robustness.json',
-              'experiments/benchmarks/aether_parity_results.json',
-              'experiments/benchmarks/aether_final_scorecard.json',
               'experiments/benchmarks/predicta_final_ml_shap_financial_scorecard.json'
           ]
           for b in benchmarks:
@@ -87,11 +84,9 @@ jobs:
         with:
           name: benchmark-optimization-results
           path: |
-            experiments/benchmarks/aether_*.json
+            experiments/benchmarks/screening_*.json
             experiments/benchmarks/predicta_final_ml_shap_financial_scorecard.json
             experiments/benchmarks/baseline_reconciliation.json
             experiments/benchmarks/latent_defect_*.json
-            experiments/benchmarks/model_comparison.json
             experiments/benchmarks/cross_lot_robustness.json
-            docs/AETHER_*.md
             docs/PREDICTA_FINAL_ML_SHAP_FINANCIAL_REPORT.md

@@ -820,36 +820,20 @@
   },
   "regression": {
     "status": "NOT_COMPUTABLE",
-    "reason": "The canonical processed test.csv contains early screening telemetry (0.0h, 24.0h) and binary classification labels (result, is_latent, defect_type), but does not contain end-of-burn-in (168h) continuous target columns for IDDQ, Leakage, or TPD. To maintain absolute scientific integrity, continuous physical regression metrics are marked NOT_COMPUTABLE rather than populated with synthetic or hardcoded values.",
+    "reason": "The processed ATE test split has early measurements and classification labels. It lacks the 168-hour measurements needed to calculate forecast error.",
     "iddq_mae": null,
     "leakage_mae": null,
     "tpd_mae": null,
     "r2_score": null
   },
-  "aether_reported_reference": {
-    "population_description": "7 held-out test lots, 1,449 total units (102 defects)",
-    "total_units": 1449,
-    "defect_count": 102,
-    "nominal_count": 1347,
-    "recall": 1.0,
-    "precision": 0.987,
-    "fpr": 0.0007,
-    "f1": 0.9935,
-    "iddq_mae_uA": 0.51,
-    "leakage_mae_uA": 0.31,
-    "tpd_mae_ns": 0.068
-  },
   "limitations": [
-    "Continuous 168h target columns (iddq_168h, ileak_168h, tpd_168h) are not recorded in test.csv; regression is truthfully marked NOT_COMPUTABLE.",
-    "Financial impact is evaluated under parameterized decision-cost scenarios (C_FN=50.0, C_FP=5.0, C_TP=1.0, C_TN=0.0) reflecting standard semiconductor reliability engineering.",
-    "PREDICTA has 1,920 early records including 704 defects. The external reference has 1,449 units including 102 defects."
+    "The processed ATE test split has no 168-hour target readings.",
+    "Decision costs use assumed weights of 50 per escape, 5 per false alarm, 1 per detected defect and 0 per healthy pass."
   ],
   "integrity": {
     "hardcoded_predicta_metrics": 0,
     "locked_test_modified": false,
     "production_model_modified": false,
-    "zero_test_selection_leakage": true,
-    "final_claim_status": "PARTIALLY_SUPPORTED"
-  },
-  "final_claim_status": "PARTIALLY_SUPPORTED"
+    "zero_test_selection_leakage": true
+  }
 }

@@ -123,16 +123,15 @@ window.toggleScreeningMode = function toggleScreeningMode(mode) {
   const csvTab = document.getElementById("tab-screening-csv");
   const manualTab = document.getElementById("tab-screening-manual");
 
-  if (mode === "manual") {
-    if (csvView) csvView.style.display = "none";
-    if (manualView) manualView.style.display = "block";
-    if (csvTab) csvTab.classList.remove("active");
-    if (manualTab) manualTab.classList.add("active");
-  } else {
-    if (csvView) csvView.style.display = "block";
-    if (manualView) manualView.style.display = "none";
-    if (csvTab) csvTab.classList.add("active");
-    if (manualTab) manualTab.classList.remove("active");
+  const csvSelected = mode === "csv";
+  if (csvView) csvView.style.display = csvSelected ? "block" : "none";
+  if (manualView) manualView.style.display = csvSelected ? "none" : "block";
+  for (const [tab, selected] of [[csvTab, csvSelected], [manualTab, !csvSelected]]) {
+    if (!tab) continue;
+    tab.classList.toggle("btn-primary", selected);
+    tab.classList.toggle("btn-outline", !selected);
+    tab.classList.toggle("active", selected);
+    tab.setAttribute("aria-pressed", String(selected));
   }
 };
 
@@ -335,10 +334,10 @@ window.openReliabilityPassport = function openReliabilityPassport(compId = null)
     if (telTpd) telTpd.textContent = `${cCase.input_vector.propagation_delay} ns`;
     if (whyTextEl) {
       whyTextEl.textContent = isRej 
-        ? `Latent Defect Risk P(fail)=${(cCase.latent_risk.probability * 100).toFixed(1)}% exceeds operating threshold θ*=0.20. Fail-closed Precedence Matrix mandates immediate component quarantine.`
+        ? `Latent Defect Risk P(fail)=${(cCase.latent_risk.probability * 100).toFixed(1)}% exceeds operating threshold θ*=0.20. Hold the device for review.`
         : (isMon 
-          ? `Secondary qualification screening advised. Module A signals elevated parametric deviation while latent defect risk remains within threshold θ*=0.20.`
-          : `All 5 independent evidence streams (Population, Temporal, Forecast, Latent Risk, and Reliability Physics) confirm nominal stability. Precedence Matrix clears component for full qualification deployment.`);
+          ? `Review the outlying measurements. The defect score is below the 0.20 threshold.`
+          : `This device passed the screening checks shown here.`);
     }
     const sub12 = document.getElementById("tstep-sub-12");
     if (sub12) {
@@ -5569,7 +5568,7 @@ document.addEventListener("DOMContentLoaded", () => {
     panel.innerHTML = `
       <div style="background:#F8FAFC; border:1px solid #E2E8F0; padding:14px; border-radius:6px; margin-bottom:10px;">
         <div style="font-size:11px; font-weight:700; color:#0F172A; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px;">
-          🤖 AI FORECAST INTERPRETATION ${demoBadge}
+          Forecast interpretation ${demoBadge}
         </div>
         <div style="display:flex; flex-direction:column; gap:6px; font-size:11px; color:#334155; margin-bottom:12px;">
           <div style="display:flex; align-items:center; gap:6px;">
@@ -5582,7 +5581,7 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>
           <div style="display:flex; align-items:center; gap:6px;">
             <span style="color:${exceeded ? '#DC2626' : '#10B981'}; font-weight:700;">${exceeded ? '✕' : '✓'}</span>
-            <span>${exceeded ? 'Qualification criteria violated' : 'Component remains fully qualified'}</span>
+            <span>${exceeded ? 'Forecast exceeds the screening limit' : 'Forecast stays within the screening limit'}</span>
           </div>
         </div>
         <div style="padding:8px 12px; background:#FFFFFF; border-radius:4px; border:1px solid #CBD5E1; font-size:11px;">
@@ -6738,7 +6737,6 @@ window.exportPassportPdf = function() {
       <div><strong>Production Model SHA-256:</strong> ${modelSha}</div>
       <div><strong>Dataset Split Manifest SHA-256:</strong> ${splitSha}</div>
       <div><strong>Decision Engine Version:</strong> 4.0.0_authoritative (Fail-Closed)</div>
-      <div><strong>Deterministic Reproduction:</strong> 100% Guaranteed Bit-for-Bit Parity</div>
     </div>
   </div>
 

@@ -1,10 +1,4 @@
-"""
-PREDICTA-26 — External Benchmark Forensic Integrity & Anti-Hardcoding Test Suite
-==============================================================================
-Validates that all benchmark outputs originate from genuine execution,
-with strict cryptographic provenance, zero hardcoded PREDICTA metrics,
-and zero locked-test leakage.
-"""
+"""Check the held-out screening results, model hashes and lot splits."""
 
 import json
 import subprocess
@@ -12,18 +6,16 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BENCHMARK_DIR = PROJECT_ROOT / "experiments" / "benchmarks"
-SCRIPT_PATH = PROJECT_ROOT / "ml" / "experiments" / "run_master_aether_optimization.py"
+SCRIPT_PATH = PROJECT_ROOT / "ml" / "experiments" / "run_screening_benchmark.py"
 
 REQUIRED_BENCHMARK_FILES = [
-    "aether_baseline_current_main.json",
+    "screening_baseline.json",
     "baseline_reconciliation.json",
-    "aether_optimization_results.json",
-    "model_comparison.json",
+    "screening_operating_points.json",
     "latent_defect_forensic_current.json",
     "latent_defect_case_analysis.json",
     "cross_lot_robustness.json",
-    "aether_parity_results.json",
-    "aether_final_scorecard.json",
+    "predicta_final_ml_shap_financial_scorecard.json",
 ]
 
 EXPECTED_TEST_SHA = "413ec0b7a5175dca99742c96e106718552a213a273e4ec5a314125f1f2b936b2"
@@ -51,7 +43,7 @@ def test_01_benchmark_files_exist_and_valid_json():
 
 def test_02_provenance_cryptographic_hashes():
     """Verify cryptographic checksums match current canonical repository artifacts."""
-    with open(BENCHMARK_DIR / "aether_final_scorecard.json", "r", encoding="utf-8") as f:
+    with open(BENCHMARK_DIR / "predicta_final_ml_shap_financial_scorecard.json", "r", encoding="utf-8") as f:
         scorecard = json.load(f)
 
     current_git_sha = get_current_git_head()
@@ -72,7 +64,7 @@ def test_02_provenance_cryptographic_hashes():
 
 def test_03_zero_locked_test_selection_leakage():
     """Verify explicit assertion that locked test was never used for model/threshold selection."""
-    with open(BENCHMARK_DIR / "aether_final_scorecard.json", "r", encoding="utf-8") as f:
+    with open(BENCHMARK_DIR / "predicta_final_ml_shap_financial_scorecard.json", "r", encoding="utf-8") as f:
         scorecard = json.load(f)
 
     provenance = scorecard.get("provenance", {})
@@ -81,7 +73,7 @@ def test_03_zero_locked_test_selection_leakage():
 
 def test_04_genuine_multi_seed_calculation():
     """Verify that multi-seed summary statistics are mathematically calculated with non-zero variation."""
-    with open(BENCHMARK_DIR / "aether_final_scorecard.json", "r", encoding="utf-8") as f:
+    with open(BENCHMARK_DIR / "predicta_final_ml_shap_financial_scorecard.json", "r", encoding="utf-8") as f:
         sc = json.load(f)
         ms_stats = sc.get("multi_seed", {})
 
@@ -124,7 +116,7 @@ def test_06_latent_defect_audit_calculation():
 
 def test_07_regression_truthfulness():
     """Verify regression is declared NOT_COMPUTABLE with None values when continuous targets are absent."""
-    with open(BENCHMARK_DIR / "aether_final_scorecard.json", "r", encoding="utf-8") as f:
+    with open(BENCHMARK_DIR / "predicta_final_ml_shap_financial_scorecard.json", "r", encoding="utf-8") as f:
         scorecard = json.load(f)
 
     reg = scorecard.get("regression", {})
@@ -138,7 +130,7 @@ def test_07_regression_truthfulness():
 
 
 def test_08_no_hardcoded_literal_metric_assignments_in_generator():
-    """Inspect run_master_aether_optimization.py AST to verify metrics originate from calculations."""
+    """Inspect run_screening_benchmark.py AST to verify metrics originate from calculations."""
     assert SCRIPT_PATH.exists(), f"Optimization script missing at {SCRIPT_PATH}"
     with open(SCRIPT_PATH, "r", encoding="utf-8") as f:
         code = f.read()
@@ -161,13 +153,9 @@ def test_09_baseline_reconciliation_integrity():
     assert len(diff.get("reconciliation_explanation", "")) > 20
 
 
-def test_10_aether_reference_isolation():
-    """Verify external reference metrics are isolated under an explicit reference key."""
-    with open(BENCHMARK_DIR / "aether_final_scorecard.json", "r", encoding="utf-8") as f:
-        scorecard = json.load(f)
-
-    assert "aether_reported_reference" in scorecard
-    ref = scorecard["aether_reported_reference"]
-    assert ref.get("defect_count") == 102
-    assert ref.get("total_units") == 1449
-    assert scorecard.get("final_claim_status") in ["COMPARISON_SUPPORTED", "PARTIALLY_SUPPORTED", "NOT_COMPARABLE"]
+def test_10_operating_points_use_same_population():
+    with (BENCHMARK_DIR / "screening_operating_points.json").open() as source:
+        points = json.load(source)["operating_points"]
+    for point in points.values():
+        assert point["tp"] + point["fn"] == 704
+        assert point["tn"] + point["fp"] == 1216

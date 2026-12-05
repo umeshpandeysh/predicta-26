@@ -10,4 +10,4 @@ Select **PREDICTA framed lot 048** in the CSV screen and run the sample. Find `C
 
 Choose **Reveal benchmark outcomes** to see the final measurement. The observed delay landed inside the forecast interval of **211.17–223.86 ns**. Leakage finished above its interval of **297.40–311.35 µA**. The outcome file marks this die as a latent failure. Across the lot, the model rejected two devices and passed the other 98. [168-hour outcomes](../examples/screening/lot048_outcomes.csv)
 
-Both measurements and labels in this example come from the framed simulator. The individual device is useful for checking the arithmetic. For performance across lots, use the [dated retest](PAIRED_SCREENING_BENCHMARK.md#5-december-2026-retest). To try a sample with a missed defect, follow the [four-lot guide](JUDGE_GUIDE.md).
+Both measurements and labels in this example come from the framed simulator. The individual device is useful for checking the arithmetic. For performance across lots, use the [dated retest](PAIRED_SCREENING_BENCHMARK.md#5-december-2026-retest). [Expected results for lots 043, 048 and 050](JUDGE_GUIDE.md).

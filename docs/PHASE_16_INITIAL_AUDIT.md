@@ -384,8 +384,8 @@ RECOMMENDATION: Keep production runtime dependency surface minimal.
 
 ## 22. Repository Hygiene
 
-- **Worktree Cleanliness:** 100% clean git status.
-- **Local Downloads & Personal Files:** Non-project files (e.g. installers, personal documents) residing in local directories are properly ignored by `.gitignore` rules (`/*.pdf`, `/*.jpg`, `*.exe`, `*.zip`, `CyberShield-AI-SOC/`, etc.) and are NOT tracked in git.
+- **Worktree Cleanliness:** The working tree was clean at the time of the audit.
+- **Local Downloads & Personal Files:** Non-project files (e.g. installers, personal documents) residing in local directories are properly ignored by `.gitignore` rules (`/*.pdf`, `/*.jpg`, `*.exe`, `*.zip`) and are NOT tracked in git.
 - **Documentation Hygiene:** Active documentation is synchronized and references locked 0.20 threshold; historical reports are cleanly archived.
 
 ```text

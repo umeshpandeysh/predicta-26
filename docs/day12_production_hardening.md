@@ -48,7 +48,7 @@ Industrial Workstation Panel
 
 ## 3. Frontend Failure Handling & Graceful Degradation
 
-- **Offline Mode**: If the REST API backend server is offline or unreachable, the frontend seamlessly degrades to `ML ENGINE: OFFLINE (Local Mode Active)`, utilizing the local client predictor without breaking the dashboard UI.
+- **Offline Mode**: If the REST API backend server is offline or unreachable, the frontend switches to `ML ENGINE: OFFLINE (Local Mode Active)`, utilizing the local client predictor without breaking the dashboard UI.
 - **Timeout & Retry Safety**: Single and batch prediction submit buttons enter a disabled loading state (`"Running semiconductor analysis..."` / `"Analyzing X test records..."`), preventing accidental duplicate submissions.
 - **Clean Error Banners**: API validation errors display formatted workstation alert banners rather than raw JavaScript console exceptions.
 

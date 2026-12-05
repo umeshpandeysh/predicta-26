@@ -265,7 +265,7 @@ High-Reliability Semiconductor enforces stringent quality control procedures for
 To build our system, we can leverage and extend the following open-source frameworks:
 
 *   **★ BEST IMPLEMENTATION (Outlier Library): PyOD (Python Outlier Detection)**
-    *   *URL:* [github.com/yzhao062/pyod](https://github.com/yzhao062/pyod)
+    *   *URL:* [PyOD documentation](https://pyod.readthedocs.io/)
     *   *Framework:* Python (Scikit-Learn compatible).
     *   *License:* BSD 2-Clause.
     *   *Capabilities:* Includes implementations of Isolation Forest, COPOD (Copula-Based Outlier Detection), and ECOOD. It works out of the box and is well-suited for multivariate outlier screening in Module A.

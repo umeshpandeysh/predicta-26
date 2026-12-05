@@ -1,83 +1,21 @@
-# PREDICTA-26 — Final Production ML, SHAP Explainability & Financial Impact Benchmark
+# PREDICTA screening benchmark
 
-**Repository**: `umeshpandeysh/predicta-26`
-**Git Commit**: `1eea3da3e36ac09c9867a5c2ba513a54b0d1b839`
-**Generated UTC**: `2026-11-28T17:04:47Z`
-**Status**: **VERIFIED (100% Genuine Execution — Zero Hardcoded Metrics)**
+## Executive Summary
 
----
+This benchmark uses the composite ATE classification target on held-out lots. The table counts early records at three XGBoost decision thresholds. Each row covers the same records, so the cost of catching additional defects can be read directly from the false-alarm column.
 
-## 1. Executive Summary
+| Threshold | Detected defects | Escapes | False alarms | Healthy passes |
+|---|---:|---:|---:|---:|
+| 0.20 | 694 | 10 | 330 | 886 |
+| 0.35 | 693 | 11 | 202 | 1014 |
+| 0.50 | 684 | 20 | 114 | 1102 |
 
-This report establishes the final, independently verified benchmark for PREDICTA-26 incorporating:
-1. **True Production SHAP Explainability** via `shap.TreeExplainer` on the frozen production model
-2. **Decision-Cost Financial Impact Engine** across parameterized semiconductor manufacturing scenarios
-3. **Locked-Test Classification & Latent Defect Screening** ($N=1,920$ across 3 held-out lots)
-4. **Group-Based Cross-Lot Validation & Stochastic Multi-Seed Stability**
+## Production SHAP Explainability
 
----
+The three features with the largest mean absolute SHAP values were timing_margin, normalized_timing_margin, leakage_current. Across 500 checked records, the largest difference between the model margin and the reconstructed SHAP margin was 9.54e-06 log-odds.
 
-## 2. Core Screening Performance Summary ($N=1,920$, Defects $= 704$)
+## Financial & Decision-Cost Analysis
 
-| Configuration | Defect Recall | Escape Rate (FNR) | False Positive Rate (FPR) | Precision | F1-Score | Latent Recall ($N=30$) |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **External Reference Baseline** | $100.0\%$ | $0.00\%$ | $0.07\%$ | $98.70\%$ | $99.35\%$ | Not Reported |
-| **PREDICTA Full Production Baseline (Baseline F)** | **$94.62\%$** | $5.38\%$ | $64.62\%$ | $53.65\%$ | $68.47\%$ | $34.29\%$ |
-| **PREDICTA Standalone Baseline ($\theta = 0.20$)** | **$81.91\%$** | $18.09\%$ | **$1.38\%$** | **$97.91\%$** | **$89.20\%$** | $53.33\%$ (16/30) |
-| **PREDICTA Challenger XGBoost ($\theta = 0.20$)** | **$99.34\%$** | **$0.66\%$** | **$30.58\%$** | **$71.97\%$** | **$83.47\%$** | **$86.67\%$ (26/30)** |
-| **PREDICTA Challenger XGBoost ($\theta = 0.35$)** | **$98.76\%$** | **$1.24\%$** | **$18.02\%$** | **$81.24\%$** | **$89.15\%$** | **$70.00\%$ (21/30)** |
-| **PREDICTA Challenger XGBoost ($\theta = 0.50$)** | **$98.37\%$** | **$1.63\%$** | **$11.34\%$** | **$87.27\%$** | **$92.49\%$** | **$66.67\%$ (20/30)** |
-| **PREDICTA Multi-Module Fused System** | **$99.88\%$** | **$0.12\%$** | $87.32\%$ | $47.48\%$ | $64.36\%$ | **$96.67\%$ (29/30)** |
+At the 0.20 threshold, the stored confusion matrix gives 2,844 cost units. Scoring the same records with static limits gives 33,828 units. The assumed weights are 50 per missed defect, 5 per false alarm and 1 per detection. A healthy pass costs zero under this scenario.
 
----
-
-## 3. Production SHAP Explainability Audit
-
-- **Explainer Architecture**: `shap.TreeExplainer` on `predicta_xgboost_model.json` using the 28-feature canonical contract.
-- **Additivity Verification**: Checked on 500 test samples. Max Absolute Error: `9.54e-06` ($< 10^{-4}$ tolerance: **PASS**).
-- **Top 5 Global Predictive Features**:
-  1. `timing_margin` (Mean |SHAP| = 2.698509, Direction: INCREASES_RISK)
-  1. `normalized_timing_margin` (Mean |SHAP| = 1.815994, Direction: INCREASES_RISK)
-  1. `leakage_current` (Mean |SHAP| = 1.036764, Direction: DECREASES_RISK)
-  1. `temperature` (Mean |SHAP| = 0.718278, Direction: DECREASES_RISK)
-  1. `resistance` (Mean |SHAP| = 0.532767, Direction: DECREASES_RISK)
-- **Feature Rank Stability**: `100.0%` concordance across independent subsets (**HIGH_STABILITY**).
-
----
-
-## 4. Financial & Decision-Cost Analysis
-
-- **Cost Matrix (Default Scenario 10:1 Ratio)**:
-  - Defect Escape ($C_{\text{FN}}$): **50.0 units**
-  - False Alarm Scrap ($C_{\text{FP}}$): **5.0 units**
-  - Standard Burn-In Screening ($C_{\text{TP}}$): **1.0 unit**
-  - Nominal Processing ($C_{\text{TN}}$): **0.0 units**
-
-### Economic Impact Comparison ($N=1,920$ Units):
-- **No-ML Baseline Cost**: **35200.0 units** (18.3333 / unit)
-- **Static Datasheet Limits Cost**: **33828.0 units**
-- **PREDICTA Challenger ($\theta=0.20$) Cost**: **2844.0 units** (1.4812 / unit)
-- **PREDICTA Challenger ($\theta=0.35$) Cost**: **2253.0 units** (1.1734 / unit)
-- **Net Avoided Cost vs No-ML**: **32356.0 units** (91.92% savings)
-- **Net Avoided Cost vs Static Limits**: **30984.0 units** (91.59% savings)
-
----
-
-## 5. Continuous Prognostics Regression Truth
-
-```text
-REGRESSION STATUS: NOT_COMPUTABLE
-Reason: The canonical test.csv dataset lacks ground-truth 168h continuous columns for IDDQ, Leakage, and TPD.
-```
-
----
-
-## 6. Cryptographic Provenance & Invariants
-
-```text
-model_sha256          : 91bb598ae91155674e40cb0a9f39d1e9bdeacd39875542db88b65e3668f29d98
-dataset_sha256        : 9a8367a96a7d2dcf83a62e9c0e02ab41502b6069deebc116a0e9cd0ef45fab24
-locked_test_sha256    : 413ec0b7a5175dca99742c96e106718552a213a273e4ec5a314125f1f2b936b2
-feature_contract_sha256 : 118d63717211a8f8d9ec596c59edb05311650c9d40fd324a3224b9ce9d17ca04
-test_used_for_selection : false
-```
+The ATE test records lack continuous 168-hour targets. For paired forecasts, use the [framed lot benchmark](PAIRED_SCREENING_BENCHMARK.md). The [machine-readable scorecard](../experiments/benchmarks/predicta_final_ml_shap_financial_scorecard.json) includes lot-level validation summaries, model and data fingerprints, and cost sensitivity.

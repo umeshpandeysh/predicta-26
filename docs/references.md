@@ -28,4 +28,4 @@ Registers standards (MIL-STD-883, AEC-Q100, JEDEC JESD22) and academic reference
 
 *   **STMicroelectronics ST-AWFD:** *Automatic Wafer Fault Detection Dataset.* [github.com/STMicroelectronics/ST-AWFD](https://github.com/STMicroelectronics/ST-AWFD).
 *   **NASA PCoE Prognostics Data:** *Power MOSFET Thermal Overstress Aging Data.* [data.nasa.gov](https://data.nasa.gov/).
-*   **PyOD Library:** *Python Outlier Detection.* [github.com/yzhao062/pyod](https://github.com/yzhao062/pyod).
+*   **PyOD Library:** *Python Outlier Detection.* [PyOD documentation](https://pyod.readthedocs.io/).

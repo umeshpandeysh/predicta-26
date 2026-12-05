@@ -10,4 +10,4 @@
   - Equipment Drift Recall: 100.00%
   - Thermal Anomaly Recall: 100.00%
   - Timing Failure Recall: 97.64%
-- **Classification**: **GREEN — Robust nominal performance & rock-solid shift immunity**.
+- **Classification**: **GREEN — Nominal and shifted evaluation results**.
