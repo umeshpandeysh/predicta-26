@@ -451,7 +451,7 @@ window.generateQualificationReportPDF = function generateQualificationReportPDF(
 
   const printWin = window.open("", "_blank", "width=850,height=900");
   if (!printWin) {
-    alert("Please allow popups to print/download the Qualification Certificate PDF.");
+    alert("Allow pop-ups to print or save this device report.");
     return;
   }
 
@@ -459,7 +459,7 @@ window.generateQualificationReportPDF = function generateQualificationReportPDF(
     <!DOCTYPE html>
     <html>
     <head>
-      <title>PREDICTA-26 Certificate — ${escapeText(cCase.component_id)}</title>
+      <title>PREDICTA-26 screening report — ${escapeText(cCase.component_id)}</title>
       <style>
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 40px; color: #0F172A; line-height: 1.5; }
         .header { border-bottom: 2px solid #1976B8; padding-bottom: 16px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; }
@@ -480,7 +480,7 @@ window.generateQualificationReportPDF = function generateQualificationReportPDF(
       <div class="header">
         <div>
           <div style="font-size:10px; font-weight:700; color:#64748B; letter-spacing:1px;">PREDICTA-26 SEMICONDUCTOR QUALIFICATION</div>
-          <div class="title">Reliability Inspection Certificate</div>
+          <div class="title">Burn-in screening report</div>
           <div style="font-size:12px; color:#475569; margin-top:4px;">Component: <strong>${escapeText(cCase.component_id)}</strong> | Lot: <strong>${escapeText(cCase.lot_id)}</strong></div>
         </div>
         <div>
@@ -702,7 +702,7 @@ window.resetAdminQualificationWorkflow = function resetAdminQualificationWorkflo
   if (loadingEl) loadingEl.style.display = "none";
   if (emptyEl) emptyEl.style.display = "block";
   if (emptyTitle) emptyTitle.textContent = "QUALIFICATION ANALYSIS";
-  if (emptyDesc) emptyDesc.innerHTML = "No qualification analysis has been executed.<br>Select a Component UID and Lot Identifier, enter the qualification telemetry, then run the analysis.";
+  if (emptyDesc) emptyDesc.innerHTML = "Choose a device and lot, enter the readings, then select Screen device.";
   if (emptyBadge) {
     emptyBadge.textContent = "AWAITING TELEMETRY SUBMISSION";
     emptyBadge.style.color = "#0878C9";

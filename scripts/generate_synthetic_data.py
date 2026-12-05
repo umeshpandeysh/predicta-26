@@ -20,7 +20,10 @@ def main():
     parser.add_argument("--config", type=Path, default=ROOT / "configs/synthetic_burnin.yaml")
     parser.add_argument("--outdir", type=Path, default=ROOT / "data/synthetic/generated")
     parser.add_argument("--version", choices=["v1", "v2"], default="v2")
+    parser.add_argument("--seed", type=int, help="Override the v2 simulator seed for an independent draw")
     args = parser.parse_args()
+    if args.seed is not None and (args.version != "v2" or not 0 <= args.seed < 2**32):
+        parser.error("--seed requires v2 and an integer from 0 through 4294967295")
     manifest = json.loads((ROOT / "ml/data/split_manifest.json").read_text())
     if args.version == "v1":
         # The historical RNG state was not archived. Restore the versioned release
@@ -36,6 +39,8 @@ def main():
         print("Restored the archived v1 files")
         return
     config = yaml.safe_load(args.config.read_text(encoding="utf-8-sig"))
+    if args.seed is not None:
+        config["random_seed"] = args.seed
     np.random.seed(config["random_seed"])
     lots = manifest["lots"]
     data = pd.concat([generate_lot_components(f"LOT-SYN-{i+1:03d}", config["components_per_lot"], config["time_points"],

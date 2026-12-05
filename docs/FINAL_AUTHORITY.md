@@ -46,7 +46,7 @@ The early-screening evaluation verifies the locked 7,500-row source partition an
 
 ## 5. Scientific integrity
 
-The three ATE test lots (LOT-001, LOT-016 and LOT-018) are disjoint from the 13 ATE training lots. The benchmark checks the source checksum, lot identity, exact measurement overlap, screening timestamps and the frozen classifier threshold. Its snapshot target supports evaluation of same-checkpoint classification. Paired 0h/24h measurements with a separate 168h outcome support the longitudinal evaluation. [Dataset and target definitions](../README.md#validation-snapshot)
+The three ATE test lots (LOT-001, LOT-016 and LOT-018) are disjoint from the 13 ATE training lots. The benchmark checks the source checksum, lot identity, exact measurement overlap, screening timestamps and the frozen classifier threshold. Its snapshot target supports evaluation of same-checkpoint classification. Paired 0h/24h measurements with a separate 168h outcome support the longitudinal evaluation. [Dataset and target definitions](PS26170_FINAL_BENCHMARK.md)
 
 ## 6. Feature Contract & Inference Pipeline
 
