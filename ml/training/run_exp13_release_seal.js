@@ -168,7 +168,7 @@ function runExp13() {
 - Output: \`EARLY_WARNING\` / \`MONITOR_EQUIPMENT_SCHEDULE_MAINTENANCE\` (Lead Time = 6.2 Wafers Ahead).
 `;
 
-  const ProductionTechnical ReviewerQaContent = `# PREDICTA — Production 2026 Technical Review QuestionS & ANSWERS (Q&A)
+  const productionTechnicalReviewerQaContent = `# PREDICTA — Production 2026 Technical Review QuestionS & ANSWERS (Q&A)
 
 ### Q1: Why did you choose XGBoost over Deep Neural Networks?
 **Answer**: XGBoost provides fast tabular inference (0.03 ms per die), exact decision tree serialization without GPU requirements, and strong performance on structured ATE telemetry datasets.
@@ -185,7 +185,7 @@ function runExp13() {
 
   fs.writeFileSync(path.join(docsDir, "Production_2026_technical evaluation_DOSSIER.md"), ProductionDossierContent, 'utf-8');
   fs.writeFileSync(path.join(docsDir, "Production_DEMO_SCRIPT.md"), ProductionDemoScriptContent, 'utf-8');
-  fs.writeFileSync(path.join(docsDir, "Production_TECHNICAL_REVIEWER_QA.md"), ProductionTechnical ReviewerQaContent, 'utf-8');
+  fs.writeFileSync(path.join(docsDir, "Production_TECHNICAL_REVIEWER_QA.md"), productionTechnicalReviewerQaContent, 'utf-8');
   fs.writeFileSync(path.join(exp13Dir, "Production_2026_technical evaluation_DOSSIER.md"), ProductionDossierContent, 'utf-8');
 
   console.log("  • Published Production_2026_technical evaluation_DOSSIER.md");

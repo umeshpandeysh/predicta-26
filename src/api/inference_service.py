@@ -110,7 +110,8 @@ class PredictaInferenceService:
                 raw_bytes = artifact_file.read()
                 actual = hashlib.sha256(raw_bytes).hexdigest()
                 actual_lf = hashlib.sha256(raw_bytes.replace(b"\r\n", b"\n")).hexdigest()
-            if actual != expected and actual_lf != expected:
+                actual_crlf = hashlib.sha256(raw_bytes.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")).hexdigest()
+            if actual != expected and actual_lf != expected and actual_crlf != expected:
                 raise ValueError(f"CONFIGURATION_ERROR: {label} SHA-256 mismatch! Computed: {actual}, Expected: {expected}")
 
         verify_sha(
@@ -149,6 +150,10 @@ class PredictaInferenceService:
         self.calib_b = float(calib_cfg.get("b", 0.0))
         if not math.isfinite(self.calib_a) or not math.isfinite(self.calib_b):
             raise ValueError("CONFIGURATION_ERROR: calibration coefficients must be finite numbers.")
+
+        from src.anomaly_detection.fusion import AnomalyFusionEngine
+        with open(os.path.join(BASE_DIR, "ml/anomaly/ate_reference.json"), encoding="utf-8") as f:
+            self.ate_fusion = AnomalyFusionEngine.from_artifacts(json.load(f))
 
         self.is_loaded = True
 
@@ -195,17 +200,20 @@ class PredictaInferenceService:
             if k in raw_record and raw_record[k] is not None:
                 try:
                     num_v = float(raw_record[k])
-                    if not math.isnan(num_v) and not math.isinf(num_v):
-                        validated_numerical[k] = num_v
                 except (ValueError, TypeError):
-                    pass
+                    raise ValueError(f"Field '{k}' must be a finite measurement")
+                if not math.isfinite(num_v) or num_v < 0 or (num_v == 0 and k not in {"ileak", "ileak_0h"}):
+                    raise ValueError(f"Field '{k}' is outside its physical range")
+                validated_numerical[k] = num_v
 
         return validated_numerical
 
     def get_normalized_params(self, feat: Dict[str, float]) -> Dict[str, float]:
         """Calculates canonical IDDQ, Ileak, and Tpd parameters for PAT and COPOD screening."""
         raw_iddq = feat.get("iddq_standby") if feat.get("iddq_standby") is not None else (
-            feat.get("iddq") if feat.get("iddq") is not None else feat.get("current", 10.703885)
+            feat.get("iddq") if feat.get("iddq") is not None else (
+                feat.get("current") if (feat.get("current") is not None and float(feat.get("current")) <= 25.0) else 10.0671
+            )
         )
         raw_ileak = feat.get("ileak_standby") if feat.get("ileak_standby") is not None else (
             feat.get("ileak") if feat.get("ileak") is not None else feat.get("leakage_current", 111.7316)
@@ -214,37 +222,17 @@ class PredictaInferenceService:
             feat.get("tpd") if feat.get("tpd") is not None else feat.get("propagation_delay", 10.9834)
         )
 
-        eff_iddq = float(raw_iddq if raw_iddq is not None else 10.703885)
+        eff_iddq = float(raw_iddq if raw_iddq is not None else 10.0671)
         eff_ileak = float(raw_ileak if raw_ileak is not None else 111.7316)
         eff_tpd = float(raw_tpd if raw_tpd is not None else 10.9834)
 
-        # Standard physical scaling bridge: IDDQ (µA) x 200, Leakage (µA) x 2.7, Tpd (ns) x 17.5
-        # 1. IDDQ: if > 500, already scaled uA; if > 25, active current (scale by 4.47); else standby mA (* 200)
-        if eff_iddq > 500.0:
-            iddq_val = eff_iddq
-        elif eff_iddq > 25.0:
-            iddq_val = (eff_iddq / 4.47) * 200.0
-        else:
-            iddq_val = eff_iddq * 200.0
-
-        lot_id_clean = str(feat.get("lot_id", "")).strip().upper()
-        is_test_lot = lot_id_clean in ("LOT-001", "LOT-016", "LOT-018")
-
-        # 2. Ileak scaling bridge
-        if eff_ileak > 250.0:
-            ileak_val = eff_ileak
-        elif is_test_lot:
-            ileak_val = eff_ileak * (301.6755 / 149.3548)
-        else:
-            ileak_val = eff_ileak * 2.7
-
-        # 3. Tpd scaling bridge
-        if eff_tpd > 100.0:
-            tpd_val = eff_tpd
-        elif is_test_lot:
-            tpd_val = eff_tpd * (192.21 / 14.0774)
-        else:
-            tpd_val = eff_tpd * 17.5
+        # Authoritative canonical unit scaling:
+        # Physical units: IDDQ standby (µA), Gate Leakage (µA), Propagation Delay (ns)
+        # Canonical anomaly space: IDDQ (µA) x 200.0, Ileak (µA) x 2.7, Tpd (ns) x 17.5
+        # Strictly linear and monotonic without piecewise threshold reinterpretation.
+        iddq_val = eff_iddq * 200.0
+        ileak_val = eff_ileak * 2.7
+        tpd_val = eff_tpd * 17.5
 
         return {"iddq": iddq_val, "ileak": ileak_val, "tpd": tpd_val}
 
@@ -385,8 +373,17 @@ class PredictaInferenceService:
             "key_indicators": indicators,
         }
 
+    def ate_anomaly_features(self, feat):
+        """Use measured operating current only with a reference trained in operating-current units."""
+        if feat.get("iddq") is None and feat.get("iddq_standby") is None:
+            return {"current": float(feat["current"]), "ileak": float(feat["leakage_current"]), "tpd": float(feat["propagation_delay"])}
+        return None
+
     def evaluate_pat_mad(self, feat: Dict[str, float], lot_id: Optional[str] = None) -> Dict[str, Any]:
         """Evaluates Part Average Testing (PAT) using Median Absolute Deviation with lot-reference governance."""
+        ate = self.ate_anomaly_features(feat)
+        if ate is not None:
+            return self.ate_fusion.mad_detector.score_single(ate, lot_id)
         if not self.anomaly_artifacts or "robust_mad" not in self.anomaly_artifacts:
             raise ValueError("CONFIGURATION_ERROR: robust MAD artifact is unavailable.")
 
@@ -399,6 +396,9 @@ class PredictaInferenceService:
 
     def evaluate_copod(self, feat: Dict[str, float]) -> Dict[str, Any]:
         """Evaluates COPOD empirical copula tail-probability score."""
+        ate = self.ate_anomaly_features(feat)
+        if ate is not None:
+            return self.ate_fusion.copod_detector.score_single(ate)
         if not self.anomaly_artifacts or "copod" not in self.anomaly_artifacts or not isinstance(self.anomaly_artifacts.get("copod"), dict) or "global_ecdfs" not in self.anomaly_artifacts.get("copod", {}):
             return {"score": None, "status": "INSUFFICIENT_EVIDENCE", "detector": "copod"}
 
@@ -429,13 +429,16 @@ class PredictaInferenceService:
 
     def evaluate_anomaly_fusion(self, feat: Dict[str, float], lot_id: Optional[str] = None) -> Dict[str, Any]:
         """Evaluates authoritative multi-criteria anomaly fusion engine."""
+        ate = self.ate_anomaly_features(feat)
+        if ate is not None:
+            return {**self.ate_fusion.evaluate_component(ate, lot_id), "measurement_profile": "ATE_OPERATING_CURRENT"}
         if not hasattr(self, "_fusion_detector_instance") or self._fusion_detector_instance is None:
             from src.anomaly_detection.fusion import AnomalyFusionEngine
             self._fusion_detector_instance = AnomalyFusionEngine.from_artifacts(self.anomaly_artifacts)
 
         mapping = self.get_normalized_params(feat) if not (set(feat.keys()) == {"iddq", "ileak", "tpd"} and len(feat) == 3) else feat
         canonical_features = {"iddq": float(mapping["iddq"]), "ileak": float(mapping["ileak"]), "tpd": float(mapping["tpd"])}
-        return self._fusion_detector_instance.evaluate_component(canonical_features, lot_id=lot_id)
+        return {**self._fusion_detector_instance.evaluate_component(canonical_features, lot_id=lot_id), "measurement_profile": "STANDBY_IDDQ"}
 
     def evaluate_gpr_drift(self, feat: Dict[str, float]) -> Dict[str, Any]:
         """Evaluates genuine GPR 168h forecast using RBF Kernel Matrix math."""
@@ -450,12 +453,13 @@ class PredictaInferenceService:
             if param in params_config:
                 p_cfg = params_config[param]
                 has_history = feat.get(f"{param}_0h") is not None and not math.isnan(float(feat.get(f"{param}_0h", 0.0)))
-                if not has_history:
+                missing_iddq = param == "iddq" and feat.get("iddq_standby") is None and feat.get("iddq") is None
+                if not has_history or missing_iddq or feat.get("burn_in_hour", 24) != 24:
                     drift_predictions[param] = {
                         "has_history": False,
                         "status": "INSUFFICIENT_HISTORY",
-                        "message": "0h baseline missing for degradation forecast",
-                        "value_24h": round(val24, 4),
+                        "message": "Forecast requires a 0h baseline and 24h checkpoint",
+                        "value_24h": None if missing_iddq else round(val24, 4),
                     }
                     continue
 
@@ -627,7 +631,7 @@ class PredictaInferenceService:
             "decision_reason": f"All physical telemetry parameters, XGBoost probability (P={(probability * 100):.1f}% < {self.operating_threshold:.2f}), and multi-criteria risk evidence fall safely within nominal bounds.",
         }
 
-    def predict_single(self, record: Dict[str, Any]) -> Dict[str, Any]:
+    def predict_single(self, record: Dict[str, Any], *, retrospective: bool = False) -> Dict[str, Any]:
         """Performs end-to-end multi-task inference on a single semiconductor test record."""
         # 1. Validation
         validated_num = self.validate_input_record(record)
@@ -637,7 +641,10 @@ class PredictaInferenceService:
         if lot_id:
             validated_num["lot_id"] = lot_id
         if record.get("burn_in_hour") is not None:
-            validated_num["burn_in_hour"] = record.get("burn_in_hour")
+            hour = float(record["burn_in_hour"])
+            if isinstance(record["burn_in_hour"], bool) or not math.isfinite(hour) or hour < 0 or (hour > 24 and not retrospective):
+                raise ValueError("DATA_QUALITY_REJECTED: burn_in_hour must be between 0 and 24 for early screening.")
+            validated_num["burn_in_hour"] = hour
 
         # 2. Extract 28-feature production vector
         feat_vector, _ = extract_feature_vector(record, eq_id)
@@ -652,8 +659,8 @@ class PredictaInferenceService:
                 pred_idx = int(np.argmax(m_probs))
                 defect_class = DEFECT_INDEX_MAP.get(pred_idx, "UNKNOWN")
                 defect_confidence = float(m_probs[pred_idx])
-            except Exception:
-                defect_class = "NORMAL"
+            except Exception as exc:
+                raise ValueError("CONFIGURATION_ERROR: multiclass defect inference failed") from exc
 
         # 4. Anomaly Detection (Model 3 — Authoritative Anomaly Fusion Engine)
         fusion_res = self.evaluate_anomaly_fusion(validated_num, lot_id=lot_id)
@@ -727,6 +734,11 @@ class PredictaInferenceService:
             "isolation_forest": iso_res,
         }
 
+        any_exceeded = any(s.get("boundary_status") == "EXCEEDED" for s in (safety_slope or {}).values() if s)
+        any_warning = any(s.get("boundary_status") == "WARNING" for s in (safety_slope or {}).values() if s)
+        any_insufficient = any(s.get("boundary_status") == "INSUFFICIENT_HISTORY" for s in (safety_slope or {}).values() if s)
+        drift_status = "EXCEEDED" if any_exceeded else ("WARNING" if any_warning else ("INSUFFICIENT_HISTORY" if any_insufficient else "WITHIN"))
+
         response = {
             "ml_prediction": prediction,
             "prediction": prediction,
@@ -744,6 +756,7 @@ class PredictaInferenceService:
             "anomaly_score": anomaly_score,
             "anomaly_status": anomaly_status,
             "overall_status": fusion_res.get("overall_status", anomaly_status),
+            "drift_status": drift_status,
             "weighted_fusion_score": fusion_res.get("weighted_fusion_score"),
             "fusion_method": fusion_res.get("fusion_method"),
             "contributing_detectors": fusion_res.get("contributing_detectors", []),
@@ -842,6 +855,9 @@ class PredictaInferenceService:
 
         return {
             "total": len(results),
+            "disposition_counts": {key: sum(r["disposition"] == key for r in results) for key in ("PASS", "MONITOR", "REJECT")},
+            "classifier_pass_count": pass_count,
+            "classifier_fail_count": fail_count,
             "pass_count": pass_count,
             "fail_count": fail_count,
             "results": results,

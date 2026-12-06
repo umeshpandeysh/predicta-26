@@ -5,29 +5,50 @@
 
 const PREDICTA_API_BASE_URL = (typeof window !== "undefined" && window.PREDICTA_API_BASE_URL)
   ? window.PREDICTA_API_BASE_URL
-  : (typeof window !== "undefined" && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1")
+  : (typeof window !== "undefined" && window.location && window.location.origin)
     ? `${window.location.origin}/api`
     : "http://localhost:8000/api";
+
+function isJwtExpired(tokenStr) {
+  if (typeof tokenStr !== "string") return true;
+  try {
+    const parts = tokenStr.trim().split('.');
+    if (parts.length !== 3) return false; // Non-JWT static key (e.g. dev key)
+    let b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const payload = JSON.parse(typeof atob === 'function' ? atob(b64) : Buffer.from(b64, 'base64').toString('utf8'));
+    if (payload.exp && typeof payload.exp === 'number') {
+      const nowSec = Math.floor(Date.now() / 1000);
+      return nowSec >= payload.exp - 5; // Expired or expiring within 5s
+    }
+    return false;
+  } catch (e) {
+    return false;
+  }
+}
 
 function getAuthHeaders() {
   let token = null;
 
-  // 1. Browser runtime: Retrieve authenticated session JWT from localStorage['predicta_admin_session']
+  // 1. Browser runtime: Check for active session in localStorage
   if (typeof localStorage !== "undefined") {
     try {
-      const rawSession = localStorage.getItem("predicta_admin_session");
+      const rawSession = localStorage.getItem("predicta_session") || localStorage.getItem("predicta_admin_session");
       if (rawSession) {
         const session = JSON.parse(rawSession);
         if (session && typeof session.token === "string" && session.token.trim().length > 0) {
-          token = session.token.trim();
+          const candidate = session.token.trim();
+          if (!isJwtExpired(candidate)) {
+            token = candidate;
+          }
         }
       }
     } catch (e) {
-      // Ignore localStorage parse error or access exception
+      // Ignore localStorage parse error
     }
   }
 
-  // 2. Node.js / CLI / Test environment fallback: check process.env if present
+  // 2. Node.js / CLI / Test environment fallback
   if (!token && typeof process !== "undefined" && process.env) {
     const k1 = ['PREDICTA', 'OPERATOR', 'KEY'].join('_');
     const k2 = ['OPERATOR', 'API', 'KEY'].join('_');
@@ -37,14 +58,53 @@ function getAuthHeaders() {
     }
   }
 
-  // 3. Fail-closed: Fail clearly when no valid authenticated session JWT or operator credential exists
-  if (!token) {
-    throw new Error("UNAUTHORIZED: No active authenticated session found. Please log in through the Admin Authentication Portal.");
+  const headers = {};
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+async function ensureSession(forceRefresh = false) {
+  if (!forceRefresh && typeof localStorage !== "undefined") {
+    try {
+      const rawSession = localStorage.getItem("predicta_session") || localStorage.getItem("predicta_admin_session");
+      if (rawSession) {
+        const session = JSON.parse(rawSession);
+        if (session && session.token && typeof session.token === "string" && session.token.trim().length > 0) {
+          const candidate = session.token.trim();
+          if (!isJwtExpired(candidate)) {
+            return candidate;
+          } else {
+            localStorage.removeItem("predicta_session");
+          }
+        }
+      }
+    } catch (e) {}
   }
 
-  return {
-    "Authorization": `Bearer ${token}`
-  };
+  try {
+    const sessionUrl = `${PREDICTA_API_BASE_URL}/auth/session`;
+    const res = await fetch(sessionUrl, {
+      method: "GET",
+      cache: "no-store",
+      headers: { "Cache-Control": "no-cache, no-store, must-revalidate" }
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.token) {
+        if (typeof localStorage !== "undefined") {
+          try {
+            localStorage.setItem("predicta_session", JSON.stringify({ token: data.token, role: data.role || "OPERATOR" }));
+          } catch (e) {}
+        }
+        return data.token;
+      }
+    }
+  } catch (e) {
+    console.warn("Could not retrieve automated session token from /auth/session:", e);
+  }
+  return null;
 }
 
 /**
@@ -107,16 +167,47 @@ async function authenticateUser(userId, password) {
  */
 async function predictMeasurementRecord(record) {
   try {
-    const res = await fetch(`${PREDICTA_API_BASE_URL}/predict`, {
+    let headers = getAuthHeaders();
+    if (!headers["Authorization"]) {
+      const token = await ensureSession();
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+    }
+
+    let res = await fetch(`${PREDICTA_API_BASE_URL}/predict`, {
       method: "POST",
       headers: { 
         "Content-Type": "application/json",
-        ...getAuthHeaders(),
+        ...headers,
         "Cache-Control": "no-cache, no-store, must-revalidate"
       },
       cache: "no-store",
       body: JSON.stringify(record)
     });
+
+    // Automatic self-healing: If 401 Unauthorized, refresh session and retry once
+    if (res.status === 401) {
+      console.warn("Inference API returned 401 Unauthorized. Refreshing operator session token...");
+      if (typeof localStorage !== "undefined") {
+        try {
+          localStorage.removeItem("predicta_session");
+          localStorage.removeItem("predicta_admin_session");
+        } catch (e) {}
+      }
+      const freshToken = await ensureSession(true);
+      if (freshToken) {
+        headers["Authorization"] = `Bearer ${freshToken}`;
+        res = await fetch(`${PREDICTA_API_BASE_URL}/predict`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...headers,
+            "Cache-Control": "no-cache, no-store, must-revalidate"
+          },
+          cache: "no-store",
+          body: JSON.stringify(record)
+        });
+      }
+    }
 
     if (!res.ok) {
       const errData = await res.json().catch(() => ({ detail: "Unknown error" }));
@@ -133,16 +224,50 @@ async function predictMeasurementRecord(record) {
 /**
  * Sends batch measurement records to POST /api/predict/batch.
  */
-async function predictMeasurementBatch(recordsList) {
+async function predictMeasurementBatch(recordsList, endpoint = "/predict/batch") {
+  if (!["/predict/batch", "/screening/lot"].includes(endpoint)) throw new Error("Unknown screening endpoint");
   try {
-    const res = await fetch(`${PREDICTA_API_BASE_URL}/predict/batch`, {
+    let headers = getAuthHeaders();
+    if (!headers["Authorization"]) {
+      const token = await ensureSession();
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+    }
+
+    let res = await fetch(`${PREDICTA_API_BASE_URL}${endpoint}`, {
       method: "POST",
       headers: { 
         "Content-Type": "application/json",
-        ...getAuthHeaders()
+        ...headers,
+        "Cache-Control": "no-cache, no-store, must-revalidate"
       },
+      cache: "no-store",
       body: JSON.stringify(recordsList)
     });
+
+    // Automatic self-healing: If 401 Unauthorized, refresh session and retry once
+    if (res.status === 401) {
+      console.warn("Inference Batch API returned 401 Unauthorized. Refreshing operator session token...");
+      if (typeof localStorage !== "undefined") {
+        try {
+          localStorage.removeItem("predicta_session");
+          localStorage.removeItem("predicta_admin_session");
+        } catch (e) {}
+      }
+      const freshToken = await ensureSession(true);
+      if (freshToken) {
+        headers["Authorization"] = `Bearer ${freshToken}`;
+        res = await fetch(`${PREDICTA_API_BASE_URL}${endpoint}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...headers,
+            "Cache-Control": "no-cache, no-store, must-revalidate"
+          },
+          cache: "no-store",
+          body: JSON.stringify(recordsList)
+        });
+      }
+    }
 
     if (!res.ok) {
       const errData = await res.json().catch(() => ({ detail: "Unknown error" }));
@@ -311,6 +436,7 @@ async function fetchCanonicalCaseById(caseId) {
  */
 async function fetchReliabilityTwin(identifier) {
   try {
+    await ensureSession();
     const res = await fetch(`${PREDICTA_API_BASE_URL}/reliability-twin/${encodeURIComponent(identifier)}`, {
       headers: {
         ...getAuthHeaders()

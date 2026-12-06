@@ -1,0 +1,350 @@
+{
+  "explainer_type": "TreeExplainer",
+  "model_evaluated": "predicta_xgboost_model.json",
+  "feature_contract": "ml/data/feature_contract.json",
+  "feature_count": 28,
+  "additivity_verification": {
+    "samples_checked": 500,
+    "tolerance": 0.0001,
+    "max_absolute_error": 9.54e-06,
+    "mean_absolute_error": 1.6e-06,
+    "passed": true
+  },
+  "global_attribution": {
+    "top_10_features": [
+      {
+        "feature": "timing_margin",
+        "mean_abs_shap": 2.698509,
+        "median_abs_shap": 1.716209,
+        "mean_signed_shap": 0.38325,
+        "direction": "INCREASES_RISK",
+        "rank": 1
+      },
+      {
+        "feature": "normalized_timing_margin",
+        "mean_abs_shap": 1.815994,
+        "median_abs_shap": 1.399605,
+        "mean_signed_shap": 0.13329,
+        "direction": "INCREASES_RISK",
+        "rank": 2
+      },
+      {
+        "feature": "leakage_current",
+        "mean_abs_shap": 1.036764,
+        "median_abs_shap": 1.096586,
+        "mean_signed_shap": -0.75591,
+        "direction": "DECREASES_RISK",
+        "rank": 3
+      },
+      {
+        "feature": "temperature",
+        "mean_abs_shap": 0.718278,
+        "median_abs_shap": 0.790441,
+        "mean_signed_shap": -0.57814,
+        "direction": "DECREASES_RISK",
+        "rank": 4
+      },
+      {
+        "feature": "resistance",
+        "mean_abs_shap": 0.532767,
+        "median_abs_shap": 0.547743,
+        "mean_signed_shap": -0.421765,
+        "direction": "DECREASES_RISK",
+        "rank": 5
+      },
+      {
+        "feature": "propagation_delay",
+        "mean_abs_shap": 0.348127,
+        "median_abs_shap": 0.252971,
+        "mean_signed_shap": -0.273847,
+        "direction": "DECREASES_RISK",
+        "rank": 6
+      },
+      {
+        "feature": "output_voltage",
+        "mean_abs_shap": 0.340835,
+        "median_abs_shap": 0.327367,
+        "mean_signed_shap": -0.244817,
+        "direction": "DECREASES_RISK",
+        "rank": 7
+      },
+      {
+        "feature": "leakage_fraction",
+        "mean_abs_shap": 0.316938,
+        "median_abs_shap": 0.310289,
+        "mean_signed_shap": -0.205752,
+        "direction": "DECREASES_RISK",
+        "rank": 8
+      },
+      {
+        "feature": "setup_time",
+        "mean_abs_shap": 0.310797,
+        "median_abs_shap": 0.26101,
+        "mean_signed_shap": -0.129972,
+        "direction": "DECREASES_RISK",
+        "rank": 9
+      },
+      {
+        "feature": "supply_voltage",
+        "mean_abs_shap": 0.251547,
+        "median_abs_shap": 0.247183,
+        "mean_signed_shap": -0.208648,
+        "direction": "DECREASES_RISK",
+        "rank": 10
+      }
+    ],
+    "top_20_features": [
+      {
+        "feature": "timing_margin",
+        "mean_abs_shap": 2.698509,
+        "median_abs_shap": 1.716209,
+        "mean_signed_shap": 0.38325,
+        "direction": "INCREASES_RISK",
+        "rank": 1
+      },
+      {
+        "feature": "normalized_timing_margin",
+        "mean_abs_shap": 1.815994,
+        "median_abs_shap": 1.399605,
+        "mean_signed_shap": 0.13329,
+        "direction": "INCREASES_RISK",
+        "rank": 2
+      },
+      {
+        "feature": "leakage_current",
+        "mean_abs_shap": 1.036764,
+        "median_abs_shap": 1.096586,
+        "mean_signed_shap": -0.75591,
+        "direction": "DECREASES_RISK",
+        "rank": 3
+      },
+      {
+        "feature": "temperature",
+        "mean_abs_shap": 0.718278,
+        "median_abs_shap": 0.790441,
+        "mean_signed_shap": -0.57814,
+        "direction": "DECREASES_RISK",
+        "rank": 4
+      },
+      {
+        "feature": "resistance",
+        "mean_abs_shap": 0.532767,
+        "median_abs_shap": 0.547743,
+        "mean_signed_shap": -0.421765,
+        "direction": "DECREASES_RISK",
+        "rank": 5
+      },
+      {
+        "feature": "propagation_delay",
+        "mean_abs_shap": 0.348127,
+        "median_abs_shap": 0.252971,
+        "mean_signed_shap": -0.273847,
+        "direction": "DECREASES_RISK",
+        "rank": 6
+      },
+      {
+        "feature": "output_voltage",
+        "mean_abs_shap": 0.340835,
+        "median_abs_shap": 0.327367,
+        "mean_signed_shap": -0.244817,
+        "direction": "DECREASES_RISK",
+        "rank": 7
+      },
+      {
+        "feature": "leakage_fraction",
+        "mean_abs_shap": 0.316938,
+        "median_abs_shap": 0.310289,
+        "mean_signed_shap": -0.205752,
+        "direction": "DECREASES_RISK",
+        "rank": 8
+      },
+      {
+        "feature": "setup_time",
+        "mean_abs_shap": 0.310797,
+        "median_abs_shap": 0.26101,
+        "mean_signed_shap": -0.129972,
+        "direction": "DECREASES_RISK",
+        "rank": 9
+      },
+      {
+        "feature": "supply_voltage",
+        "mean_abs_shap": 0.251547,
+        "median_abs_shap": 0.247183,
+        "mean_signed_shap": -0.208648,
+        "direction": "DECREASES_RISK",
+        "rank": 10
+      },
+      {
+        "feature": "hold_time",
+        "mean_abs_shap": 0.167308,
+        "median_abs_shap": 0.138276,
+        "mean_signed_shap": -0.038812,
+        "direction": "DECREASES_RISK",
+        "rank": 11
+      },
+      {
+        "feature": "voltage_headroom",
+        "mean_abs_shap": 0.150737,
+        "median_abs_shap": 0.139043,
+        "mean_signed_shap": -0.11404,
+        "direction": "DECREASES_RISK",
+        "rank": 12
+      },
+      {
+        "feature": "frequency_delay_product",
+        "mean_abs_shap": 0.140695,
+        "median_abs_shap": 0.130422,
+        "mean_signed_shap": -0.013231,
+        "direction": "DECREASES_RISK",
+        "rank": 13
+      },
+      {
+        "feature": "thermal_delta",
+        "mean_abs_shap": 0.112858,
+        "median_abs_shap": 0.117987,
+        "mean_signed_shap": -0.091889,
+        "direction": "DECREASES_RISK",
+        "rank": 14
+      },
+      {
+        "feature": "capacitance",
+        "mean_abs_shap": 0.092353,
+        "median_abs_shap": 0.060028,
+        "mean_signed_shap": -0.024785,
+        "direction": "DECREASES_RISK",
+        "rank": 15
+      },
+      {
+        "feature": "test_duration",
+        "mean_abs_shap": 0.087667,
+        "median_abs_shap": 0.075199,
+        "mean_signed_shap": -0.041553,
+        "direction": "DECREASES_RISK",
+        "rank": 16
+      },
+      {
+        "feature": "total_power",
+        "mean_abs_shap": 0.0647,
+        "median_abs_shap": 0.059212,
+        "mean_signed_shap": 0.00625,
+        "direction": "INCREASES_RISK",
+        "rank": 17
+      },
+      {
+        "feature": "power_per_current",
+        "mean_abs_shap": 0.063767,
+        "median_abs_shap": 0.03311,
+        "mean_signed_shap": -0.040881,
+        "direction": "DECREASES_RISK",
+        "rank": 18
+      },
+      {
+        "feature": "frequency",
+        "mean_abs_shap": 0.060922,
+        "median_abs_shap": 0.052963,
+        "mean_signed_shap": 0.019253,
+        "direction": "INCREASES_RISK",
+        "rank": 19
+      },
+      {
+        "feature": "dynamic_power",
+        "mean_abs_shap": 0.053414,
+        "median_abs_shap": 0.044603,
+        "mean_signed_shap": 0.000734,
+        "direction": "INCREASES_RISK",
+        "rank": 20
+      }
+    ],
+    "positive_risk_contributors_count": 6,
+    "negative_risk_contributors_count": 22
+  },
+  "local_explanations_sample": {
+    "nominal_sample": {
+      "raw_test_id": "TST-0025858",
+      "predicted_prob": 0.000298,
+      "top_attributions": [
+        {
+          "feature": "timing_margin",
+          "raw_value": 3.1617,
+          "shap_value": -1.713627,
+          "magnitude": 1.713627,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "normalized_timing_margin",
+          "raw_value": 0.2355,
+          "shap_value": -1.440722,
+          "magnitude": 1.440722,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "leakage_current",
+          "raw_value": 122.2939,
+          "shap_value": -1.15121,
+          "magnitude": 1.15121,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "temperature",
+          "raw_value": 27.45,
+          "shap_value": -0.821189,
+          "magnitude": 0.821189,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "setup_time",
+          "raw_value": 0.7924,
+          "shap_value": -0.661692,
+          "magnitude": 0.661692,
+          "direction": "DECREASES_RISK"
+        }
+      ]
+    },
+    "defective_sample": {
+      "raw_test_id": "TST-0013036",
+      "predicted_prob": 0.002584,
+      "top_attributions": [
+        {
+          "feature": "timing_margin",
+          "raw_value": 1.6075,
+          "shap_value": -1.604125,
+          "magnitude": 1.604125,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "leakage_current",
+          "raw_value": 133.8535,
+          "shap_value": -1.016472,
+          "magnitude": 1.016472,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "resistance",
+          "raw_value": 14.1802,
+          "shap_value": -0.683107,
+          "magnitude": 0.683107,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "setup_time",
+          "raw_value": 0.799,
+          "shap_value": -0.648815,
+          "magnitude": 0.648815,
+          "direction": "DECREASES_RISK"
+        },
+        {
+          "feature": "temperature",
+          "raw_value": 28.5,
+          "shap_value": -0.605814,
+          "magnitude": 0.605814,
+          "direction": "DECREASES_RISK"
+        }
+      ]
+    }
+  },
+  "stability_evaluation": {
+    "status": "EVALUATED",
+    "top_10_feature_rank_stability": 1.0,
+    "concordance": "HIGH_STABILITY"
+  }
+}

@@ -216,7 +216,7 @@
 3. **Over-Claiming Enterprise Distributed Rate Limiting**:
    - *Countermeasure*: State accurately: *"PREDICTA implements a proxy-aware, socket-bound, process-local sliding-window rate limiter per serverless node. Centralized Redis KV synchronization is architected as an enterprise scale-out phase."*
 4. **Cloud Database Disconnect During Stage Presentation**:
-   - *Countermeasure*: Rely on PREDICTA's resilient hybrid architecture, which serves data seamlessly from local memory if venue Wi-Fi drops.
+   - *Countermeasure*: Rely on PREDICTA's resilient hybrid architecture, which serves cached data from local memory if venue Wi-Fi drops.
 5. **Confusion Between SHAP and Deterministic Z-Score Feature Attribution**:
    - *Countermeasure*: Explain: *"Standard SHAP introduces random sampling variance and $>500\text{ms}$ latency. For $<2\text{ms}$ ATE screening, deterministic z-score attribution yields exact, reproducible engineering explanations."*
 

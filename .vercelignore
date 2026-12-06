@@ -8,10 +8,6 @@
 node_modules/
 .git/
 scratch/
-CyberShield-AI-SOC/
-Space_con_Hack_xyz-main/
-sementic-search-main/
-archive_clientforge/
 PREDICTA/
 
 # Ignore Python backend files from Vercel deployment build scanner so Vercel does NOT auto-detect FastAPI framework

@@ -1,0 +1,83 @@
+{
+  "title": "PREDICTA validation by held-out lot",
+  "git_commit": "1eea3da3e36ac09c9867a5c2ba513a54b0d1b839",
+  "runtime_environment": {
+    "python": "3.12.14",
+    "scikit_learn": "1.8.0",
+    "xgboost": "3.4.1",
+    "shap": "0.54.1",
+    "numpy": "2.3.5",
+    "pandas": "2.2.3"
+  },
+  "generated_at_utc": "2026-11-28T17:04:47Z",
+  "test_sha256": "413ec0b7a5175dca99742c96e106718552a213a273e4ec5a314125f1f2b936b2",
+  "folds": [
+    {
+      "held_out_lot": "LOT-001",
+      "train_rows": 12160,
+      "test_rows": 640,
+      "defects": 452,
+      "nominals": 188,
+      "tp": 445,
+      "tn": 185,
+      "fp": 3,
+      "fn": 7,
+      "recall": 0.9845,
+      "fnr": 0.0155,
+      "fpr": 0.016,
+      "precision": 0.9933,
+      "f1": 0.9889,
+      "roc_auc": 0.9953,
+      "pr_auc": 0.9984,
+      "latent_recall": 1.0
+    },
+    {
+      "held_out_lot": "LOT-016",
+      "train_rows": 12160,
+      "test_rows": 640,
+      "defects": 147,
+      "nominals": 493,
+      "tp": 146,
+      "tn": 357,
+      "fp": 136,
+      "fn": 1,
+      "recall": 0.9932,
+      "fnr": 0.0068,
+      "fpr": 0.2759,
+      "precision": 0.5177,
+      "f1": 0.6807,
+      "roc_auc": 0.9945,
+      "pr_auc": 0.9871,
+      "latent_recall": 0.8889
+    },
+    {
+      "held_out_lot": "LOT-018",
+      "train_rows": 12160,
+      "test_rows": 640,
+      "defects": 105,
+      "nominals": 535,
+      "tp": 102,
+      "tn": 433,
+      "fp": 102,
+      "fn": 3,
+      "recall": 0.9714,
+      "fnr": 0.0286,
+      "fpr": 0.1907,
+      "precision": 0.5,
+      "f1": 0.6602,
+      "roc_auc": 0.9768,
+      "pr_auc": 0.935,
+      "latent_recall": 0.7273
+    }
+  ],
+  "aggregate_statistics": {
+    "mean_recall": 0.983,
+    "std_recall": 0.011,
+    "mean_fpr": 0.1609,
+    "std_fpr": 0.1325,
+    "mean_precision": 0.6703,
+    "std_precision": 0.2798,
+    "mean_f1": 0.7766,
+    "std_f1": 0.1841
+  }
+}

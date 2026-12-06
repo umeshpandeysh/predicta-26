@@ -102,7 +102,7 @@ flowchart TD
 
 > [!IMPORTANT]
 > **The ML Model is 100% Operational, but Input Channel Disconnects Cause False Anomaly Alarms.**  
-> The 350-tree native XGBoost model (`predicta_xgboost_model.json`), Platt calibrator, 28-feature engineering engine, and multi-criteria fusion logic execute flawlessly with mathematical parity. The perceived disconnect is caused by:
+> The 350-tree native XGBoost model (`predicta_xgboost_model.json`), Platt calibrator, 28-feature engineering engine, and multi-criteria fusion logic produced matching results in the recorded checks. The dashboard differences came from:
 > 1. In `inference.js`, raw `current` ($40\text{ mA}$) was treated as $40\ \mu\text{A}$ and multiplied by $200$, injecting an artificial $400\%$ outlier into the PAT-MAD detector.
 > 2. GPR prognostics require two temporal points ($t = 0\text{h}$ and $t = 24\text{h}$) to evaluate degradation kinetics; single-point forms provided only $t = 24\text{h}$, causing GPR to correctly flag `INSUFFICIENT_HISTORY`.
 > 3. Frontend `sessionHistory` failed to pass the full inference response to the Decision Center, causing the UI to display canned fallback demo records instead of live predictions.
@@ -127,7 +127,7 @@ flowchart TD
 
 ## 5. Minimum Non-Destructive Fix Plan
 
-To achieve 100% seamless dashboard integration while strictly preserving all protected models and benchmarks:
+Changes proposed for the dashboard
 
 1. **Unify Current Scaling Bridge in `src/api/inference.js`:**
    In `getNormalizedParams`, implement the standard physical scaling bridge:

@@ -39,8 +39,15 @@ const DEFAULT_SPEC_LIMITS = {
   tpd: 250.0
 };
 
+function hasScreeningMeasurements(record) {
+  if (!record || typeof record !== 'object') return false;
+  const values = Object.keys(DEFAULT_SPEC_LIMITS).map(k => record[k]).filter(v => v != null);
+  return values.length > 0 && values.every(v => ['string','number'].includes(typeof v)
+    && String(v).trim() !== '' && Number.isFinite(Number(v)));
+}
+
 function evaluateAcceptanceAtHour(telemetry, hour, specLimits = DEFAULT_SPEC_LIMITS) {
-  if (!telemetry || typeof telemetry !== 'object') {
+  if (!hasScreeningMeasurements(telemetry)) {
     return { isAcceptable: false, reason: "MISSING_TELEMETRY" };
   }
 
@@ -91,51 +98,14 @@ function evaluateAcceptanceAtHour(telemetry, hour, specLimits = DEFAULT_SPEC_LIM
 }
 
 function evaluateComponentState(telemetry24h, telemetry168h, specLimits = DEFAULT_SPEC_LIMITS) {
-  if (!telemetry24h || typeof telemetry24h !== 'object') {
-    return {
-      state_24h: "INSUFFICIENT_HISTORY",
-      state_168h: telemetry168h ? (evaluateAcceptanceAtHour(telemetry168h, 168, specLimits).isAcceptable ? "PASS" : "FAIL") : "INSUFFICIENT_HISTORY",
-      latent_168h_failure: null,
-      trajectory_state: TrajectoryState.INSUFFICIENT_HISTORY,
-      reason: "Missing 24h screening telemetry"
-    };
+  if (!hasScreeningMeasurements(telemetry24h) || !hasScreeningMeasurements(telemetry168h)) {
+    const state = (record, hour) => hasScreeningMeasurements(record)
+      ? (evaluateAcceptanceAtHour(record,hour,specLimits).isAcceptable ? "PASS" : "FAIL")
+      : "INSUFFICIENT_HISTORY";
+    return {state_24h:state(telemetry24h,24),state_168h:state(telemetry168h,168),
+      latent_168h_failure:null,trajectory_state:TrajectoryState.INSUFFICIENT_HISTORY,
+      reason:"Missing or non-finite checkpoint measurements"};
   }
-
-  if (!telemetry168h || typeof telemetry168h !== 'object') {
-    const res24 = evaluateAcceptanceAtHour(telemetry24h, 24, specLimits);
-    return {
-      state_24h: res24.isAcceptable ? "PASS" : "FAIL",
-      state_168h: "INSUFFICIENT_HISTORY",
-      latent_168h_failure: null,
-      trajectory_state: TrajectoryState.INSUFFICIENT_HISTORY,
-      reason: "Missing 168h longitudinal telemetry; ground truth unknown"
-    };
-  }
-
-  // Non-finite validation
-  for (const k of ["iddq", "ileak", "tpd"]) {
-    const v24 = telemetry24h[k];
-    const v168 = telemetry168h[k];
-    if (v24 !== undefined && !Number.isFinite(Number(v24))) {
-      return {
-        state_24h: "INSUFFICIENT_HISTORY",
-        state_168h: "INSUFFICIENT_HISTORY",
-        latent_168h_failure: null,
-        trajectory_state: TrajectoryState.INSUFFICIENT_HISTORY,
-        reason: `Non-finite 24h reading for ${k}: ${v24}`
-      };
-    }
-    if (v168 !== undefined && !Number.isFinite(Number(v168))) {
-      return {
-        state_24h: "PASS",
-        state_168h: "INSUFFICIENT_HISTORY",
-        latent_168h_failure: null,
-        trajectory_state: TrajectoryState.INSUFFICIENT_HISTORY,
-        reason: `Non-finite 168h reading for ${k}: ${v168}`
-      };
-    }
-  }
-
   const res24 = evaluateAcceptanceAtHour(telemetry24h, 24, specLimits);
   const res168 = evaluateAcceptanceAtHour(telemetry168h, 168, specLimits);
 

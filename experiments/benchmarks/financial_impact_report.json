@@ -1,0 +1,144 @@
+{
+  "title": "PREDICTA Financial & Economic Decision-Cost Report",
+  "git_commit": "1eea3da3e36ac09c9867a5c2ba513a54b0d1b839",
+  "cost_model_definition": "Decision-Cost Matrix (C_FN=50.0, C_FP=5.0, C_TP=1.0, C_TN=0.0)",
+  "primary_challenger_costs": {
+    "theta_0.20_cost": {
+      "total_cost": 2844.0,
+      "cost_per_component": 1.4812,
+      "cost_per_1000_components": 1481.25,
+      "cost_per_lot": 948.0,
+      "fn_cost": 500.0,
+      "fp_cost": 1650.0,
+      "tp_cost": 694.0,
+      "tn_cost": 0.0,
+      "cost_matrix_used": {
+        "cost_fn": 50.0,
+        "cost_fp": 5.0,
+        "cost_tp": 1.0,
+        "cost_tn": 0.0
+      }
+    },
+    "theta_0.35_cost": {
+      "total_cost": 2253.0,
+      "cost_per_component": 1.1734,
+      "cost_per_1000_components": 1173.44,
+      "cost_per_lot": 751.0,
+      "fn_cost": 550.0,
+      "fp_cost": 1010.0,
+      "tp_cost": 693.0,
+      "tn_cost": 0.0,
+      "cost_matrix_used": {
+        "cost_fn": 50.0,
+        "cost_fp": 5.0,
+        "cost_tp": 1.0,
+        "cost_tn": 0.0
+      }
+    }
+  },
+  "baseline_comparisons": {
+    "evaluated_system_cost": {
+      "total_cost": 2844.0,
+      "cost_per_component": 1.4812,
+      "cost_per_1000_components": 1481.25,
+      "cost_per_lot": 948.0,
+      "fn_cost": 500.0,
+      "fp_cost": 1650.0,
+      "tp_cost": 694.0,
+      "tn_cost": 0.0,
+      "cost_matrix_used": {
+        "cost_fn": 50.0,
+        "cost_fp": 5.0,
+        "cost_tp": 1.0,
+        "cost_tn": 0.0
+      }
+    },
+    "no_ml_baseline_cost": {
+      "total_cost": 35200.0,
+      "cost_per_component": 18.3333,
+      "cost_per_1000_components": 18333.33,
+      "cost_per_lot": 11733.33,
+      "fn_cost": 35200.0,
+      "fp_cost": 0.0,
+      "tp_cost": 0.0,
+      "tn_cost": 0.0,
+      "cost_matrix_used": {
+        "cost_fn": 50.0,
+        "cost_fp": 5.0,
+        "cost_tp": 1.0,
+        "cost_tn": 0.0
+      }
+    },
+    "static_limits_baseline_cost": {
+      "total_cost": 33828.0,
+      "cost_per_component": 17.6187,
+      "cost_per_1000_components": 17618.75,
+      "cost_per_lot": 11276.0,
+      "fn_cost": 33800.0,
+      "fp_cost": 0.0,
+      "tp_cost": 28.0,
+      "tn_cost": 0.0,
+      "cost_matrix_used": {
+        "cost_fn": 50.0,
+        "cost_fp": 5.0,
+        "cost_tp": 1.0,
+        "cost_tn": 0.0
+      }
+    },
+    "avoided_cost_vs_no_ml": 32356.0,
+    "avoided_cost_vs_static_limits": 30984.0,
+    "net_savings_percentage_vs_no_ml": 91.92,
+    "net_savings_percentage_vs_static": 91.59
+  },
+  "sensitivity_analysis_scenarios": [
+    {
+      "scenario": "1:1 (Equal Scrap & Escape Cost)",
+      "fn_fp_ratio": 1.0,
+      "total_cost": 2394.0,
+      "cost_per_component": 1.2469,
+      "fn_cost": 50.0,
+      "fp_cost": 1650.0
+    },
+    {
+      "scenario": "2:1 (Moderate Escape Cost)",
+      "fn_fp_ratio": 2.0,
+      "total_cost": 2444.0,
+      "cost_per_component": 1.2729,
+      "fn_cost": 100.0,
+      "fp_cost": 1650.0
+    },
+    {
+      "scenario": "5:1 (High Reliability Standard)",
+      "fn_fp_ratio": 5.0,
+      "total_cost": 2594.0,
+      "cost_per_component": 1.351,
+      "fn_cost": 250.0,
+      "fp_cost": 1650.0
+    },
+    {
+      "scenario": "10:1 (Automotive / Mission-Critical Default)",
+      "fn_fp_ratio": 10.0,
+      "total_cost": 2844.0,
+      "cost_per_component": 1.4812,
+      "fn_cost": 500.0,
+      "fp_cost": 1650.0
+    },
+    {
+      "scenario": "20:1 (Aerospace / Zero-Defect Standard)",
+      "fn_fp_ratio": 20.0,
+      "total_cost": 3344.0,
+      "cost_per_component": 1.7417,
+      "fn_cost": 1000.0,
+      "fp_cost": 1650.0
+    }
+  ],
+  "latent_defect_economic_impact": {
+    "total_latent_defects": 30,
+    "detected_latent_defects": 27,
+    "missed_latent_defects": 3,
+    "latent_escape_unit_cost": 250.0,
+    "prevented_field_failure_cost": 6750.0,
+    "remaining_latent_risk_cost": 750.0,
+    "unscreened_baseline_latent_cost": 7500.0
+  }
+}

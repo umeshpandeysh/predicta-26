@@ -54,7 +54,7 @@ AUDIT-FIX-06 concludes the comprehensive multi-stage audit of PREDICTA for Produ
 * Verified 12 deterministic test vectors across probability calculation, thresholding, decision precedence, and risk levels. Probability delta $\le 10^{-6}$; categorical fields match 100%.
 
 ### Phase F — Supabase Fault-Tolerance
-* Seamless in-memory fallback cache ensures inference never fails even during database outages or connection timeouts.
+* In demo mode, an in-memory store can retain results for the current process during a database outage.
 
 ### Phase H & I — Observability & Failure Recovery
 * Requests assigned unique `X-Trace-ID` tracking tokens. Malformed payloads and unphysical measurements handled gracefully with HTTP 400/413 responses.

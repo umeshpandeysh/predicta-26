@@ -25,9 +25,10 @@ REPORT_PATH = os.path.join(BASE_DIR, "tests", "artifacts", "phase12_task2_parity
 EXPECTED_MODEL_SHA = "91bb598ae91155674e40cb0a9f39d1e9bdeacd39875542db88b65e3668f29d98"
 EXPECTED_CALIBRATION_SHA = "f8a9c67889ebca9561cb925ffc8579d41a17bf540c6c2d48a5d54833140df339"
 EXPECTED_TEST_SHA = "413ec0b7a5175dca99742c96e106718552a213a273e4ec5a314125f1f2b936b2"
-EXPECTED_MANIFEST_SHA = "065a278afa4c45636e6235bb879d68e19c1e0f44e8ff13682ff6ccffbfb5bb11"
+EXPECTED_MANIFEST_SHA = "cfdd0c87038f3d3e9311a637fc5be811e8d97a4602c9b2c8bc40585ad4d998bb"
 
 VECTOR_A_NORMAL = {
+    "iddq_standby": 10.7, "burn_in_hour": 24,
     "supply_voltage": 1.20, "output_voltage": 1.20, "current": 10.7, "leakage_current": 111.7,
     "resistance": 10.0, "capacitance": 5.0, "threshold_voltage": 0.45, "frequency": 1000.0,
     "propagation_delay": 10.98, "setup_time": 1.0, "hold_time": 0.5, "timing_margin": 2.0,

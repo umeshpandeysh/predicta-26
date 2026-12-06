@@ -24,13 +24,15 @@ const PHYSICAL_BOUNDARIES = {
   temperature:       { min: -40.0, max: 175.0, unit: "°C" },
   dynamic_power:     { min: 0.1,   max: 1000.0,unit: "mW" },
   total_power:       { min: 0.1,   max: 2000.0,unit: "mW" },
-  test_duration:     { min: 0.1,   max: 1000.0,unit: "hrs" }
+  test_duration:     { min: 0.1,   max: 1000.0,unit: "ms" }
 };
 
 const seenTestIds = new Set();
 
 class DataQualityGate {
-  validateTelemetry(payload) {
+  remember(id) { if (id) seenTestIds.add(String(id)); }
+
+  validateTelemetry(payload, remember = true) {
     const issues = [];
     const warnings = [];
 
@@ -62,8 +64,6 @@ class DataQualityGate {
       const testIdStr = String(payload.test_id);
       if (seenTestIds.has(testIdStr) && !testIdStr.startsWith("DEMO-") && !testIdStr.startsWith("TEST-")) {
         warnings.push(`Duplicate test submission detected for test_id '${testIdStr}'`);
-      } else {
-        seenTestIds.add(testIdStr);
       }
     }
 
@@ -118,6 +118,7 @@ class DataQualityGate {
       };
     }
 
+    if (remember) this.remember(payload.test_id);
     const telemetryQuality = warnings.length > 0 ? "DEGRADED" : "GOOD";
 
     return {
@@ -132,3 +133,4 @@ class DataQualityGate {
 }
 
 module.exports = new DataQualityGate();
+module.exports.PHYSICAL_BOUNDARIES = PHYSICAL_BOUNDARIES;

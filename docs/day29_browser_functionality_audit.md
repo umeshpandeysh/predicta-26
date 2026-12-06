@@ -15,7 +15,7 @@ Operating Threshold: `0.45` (STRICTLY PRESERVED)
 
 | Subsystem Component | QA Classification | Reality Status | Audit Findings & Technical Grounding |
 | :--- | :--- | :--- | :--- |
-| **Page Navigation & Routing** | 🟢 **GREEN** | **REAL & VERIFIED** | Seamless view switching between Overview, Lot, Component, Inference, Models, Anomaly, Drift, Decision Engine. |
+| **Page Navigation & Routing** | 🟢 **GREEN** | **REAL & VERIFIED** | View switching between Overview, Lot, Component, Inference, Models, Anomaly, Drift, Decision Engine. |
 | **Model Inference UI Form** | 🟢 **GREEN** | **REAL & VERIFIED** | Form submits 16 raw physical parameters, receiving XGBoost prediction, risk level, and trace ID in $<10ms$. |
 | **7 Demo Scenario Presets** | 🟢 **GREEN** | **REAL & VERIFIED** | `NORMAL`, `HIGH_LEAKAGE`, `THERMAL_ANOMALY`, `TIMING_FAILURE`, `EQUIPMENT_DRIFT`, `COMBINED_DEFECT`, `REVIEW_CASE` populate real inputs. |
 | **Pre-Inference Data Quality** | 🟢 **GREEN** | **REAL & VERIFIED** | Data Quality Gate intercepts out-of-bounds inputs ($temp = 300°C$) prior to ML inference. |

@@ -1,5 +1,5 @@
 """
-PREDICTA-26 — AETHER-Parity ML Challenger Experiment
+PREDICTA-26 — Snapshot Screening Challenger
 READ-ONLY benchmark experiment: does not modify production artifacts.
 
 Protocol:
@@ -34,7 +34,7 @@ from src.features.feature_contract import (
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "ml" / "data" / "synthetic" / "predicta_dataset_v4_production.csv"
-OUT = ROOT / "ml" / "experiments" / "AETHER_PARITY"
+OUT = ROOT / "ml" / "experiments" / "screening_challenger"
 
 
 def split(df: pd.DataFrame):

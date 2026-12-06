@@ -16,7 +16,7 @@ const EXPECTED_HASHES = {
   dataset: "9a8367a96a7d2dcf83a62e9c0e02ab41502b6069deebc116a0e9cd0ef45fab24",
   testSplit: "413ec0b7a5175dca99742c96e106718552a213a273e4ec5a314125f1f2b936b2",
   featureContract: "118d63717211a8f8d9ec596c59edb05311650c9d40fd324a3224b9ce9d17ca04",
-  manifest: "065a278afa4c45636e6235bb879d68e19c1e0f44e8ff13682ff6ccffbfb5bb11"
+  manifest: "cfdd0c87038f3d3e9311a637fc5be811e8d97a4602c9b2c8bc40585ad4d998bb"
 };
 
 function computeSha256(filePath) {
@@ -34,20 +34,21 @@ const NOMINAL_INPUT = {
   lot_id: "LOT-SYN-001",
   supply_voltage: 1.20,
   output_voltage: 1.18,
-  current: 46.5,
-  leakage_current: 111.7,
-  resistance: 1.2,
-  capacitance: 15.0,
+  current: 45.2,
+  leakage_current: 110.0,
+  resistance: 12.5,
+  capacitance: 4.2,
   threshold_voltage: 0.45,
-  frequency: 2400.0,
-  propagation_delay: 10.98,
-  setup_time: 1.15,
-  hold_time: 0.85,
-  timing_margin: 2.1,
+  frequency: 2500.0,
+  propagation_delay: 11.0,
+  setup_time: 0.85,
+  hold_time: 0.42,
+  timing_margin: 2.6,
   temperature: 25.0,
-  dynamic_power: 55.8,
-  total_power: 55.9,
-  test_duration: 120.0
+  dynamic_power: 54.0,
+  total_power: 54.4,
+  test_duration: 150.0,
+  iddq_standby: 10.2
 };
 
 async function runHardeningSuite() {
@@ -70,13 +71,13 @@ async function runHardeningSuite() {
   // --- ML-03: Feature Contract Integrity ---
   console.log("▶ ML-03: Feature Contract Immutability");
   const contractPath = path.join(PROJECT_ROOT, 'ml/data/feature_contract.json');
-  const contractSha = computeSha256(contractPath);
+  const contractSha = computeSha256Lf(contractPath);
   assert.strictEqual(
     contractSha,
     EXPECTED_HASHES.featureContract,
     `Feature contract SHA must match the single canonical repository representation (observed: ${contractSha})`
   );
-  console.log("  ✔ ML-03 Passed: Feature contract SHA verified (ce05666a...) ✅");
+  console.log("  ✔ ML-03 Passed: Feature contract SHA verified (118d6371...) ✅");
 
   // --- ML-05 & ML-06: Strong Client Decision & ML Override Prevention ---
   console.log("▶ ML-05 & ML-06: Strong Client Decision & ML Spoof Equivalence Verification");
@@ -115,8 +116,8 @@ async function runHardeningSuite() {
   console.log("▶ TEMP-02: Legitimate 0h+24h Temporal Degradation Forecasting");
   const temporalRun = await inferenceService.predictSingleAsync({
     ...NOMINAL_INPUT,
-    iddq_0h: 2100.0,
-    iddq_standby: 2150.0,
+    iddq_0h: 10.0,
+    iddq_standby: 10.2,
     ileak_0h: 110.0,
     leakage_current: 111.7,
     tpd_0h: 10.5,

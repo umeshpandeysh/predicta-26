@@ -1,0 +1,43 @@
+{
+  "title": "PREDICTA Baseline Current Main Benchmark",
+  "git_commit": "1eea3da3e36ac09c9867a5c2ba513a54b0d1b839",
+  "runtime_environment": {
+    "python": "3.12.14",
+    "scikit_learn": "1.8.0",
+    "xgboost": "3.4.1",
+    "shap": "0.54.1",
+    "numpy": "2.3.5",
+    "pandas": "2.2.3"
+  },
+  "generated_at_utc": "2026-11-28T17:04:47Z",
+  "test_sha256": "413ec0b7a5175dca99742c96e106718552a213a273e4ec5a314125f1f2b936b2",
+  "feature_contract_sha256": "118d63717211a8f8d9ec596c59edb05311650c9d40fd324a3224b9ce9d17ca04",
+  "model_sha256": "91bb598ae91155674e40cb0a9f39d1e9bdeacd39875542db88b65e3668f29d98",
+  "test_used_for_selection": false,
+  "full_production_pipeline": {
+    "recall": 0.8722,
+    "fnr": 0.1278,
+    "fpr": 0.2648,
+    "precision": 0.656,
+    "f1": 0.7488,
+    "tp": 614,
+    "fp": 322,
+    "fn": 90,
+    "tn": 894,
+    "roc_auc": 0.9449
+  },
+  "standalone_xgboost": {
+    "threshold": 0.2,
+    "recall": 0.777,
+    "fnr": 0.223,
+    "fpr": 0.0123,
+    "precision": 0.9733,
+    "f1": 0.8641,
+    "roc_auc": 0.9449,
+    "pr_auc": 0.9399,
+    "tp": 547,
+    "fp": 15,
+    "fn": 157,
+    "tn": 1201
+  }
+}

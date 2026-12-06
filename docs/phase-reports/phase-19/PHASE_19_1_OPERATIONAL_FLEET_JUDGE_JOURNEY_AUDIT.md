@@ -16,7 +16,7 @@ PREDICTA-26 has achieved full formal closure through Phase 16 (Scientific Proof 
 
 This Phase 19.1 audit evaluated the entire repository to determine:
 1. **Operational / Fleet Monitoring Feasibility:** Whether existing backend data, split manifests, telemetry stores, and Reliability Twin read models can support population-level, lot-level, and wafer-level operational monitoring without inventing new ML models, retraining, modifying datasets, or fabricating telemetry.
-2. **Judge Journey & Evidence Continuity:** Whether an external SIH judge, fab director, or aerospace quality engineer can navigate seamlessly from high-level problem understanding to fleet-wide manufacturing context, drill down into specific lots and wafers, inspect individual component reliability twins, evaluate time-series drift evidence (0h $\to$ 24h $\to$ 96h $\to$ 168h), review multi-criteria risk decisions, inspect human disposition overrides, and verify cryptographic traceability without facing UI dead-ends, contradictory screens, or ungrounded claims.
+2. **Judge Journey & Evidence Continuity:** Whether an external SIH judge, fab director, or aerospace quality engineer can navigate from high-level problem understanding to fleet-wide manufacturing context, drill down into specific lots and wafers, inspect individual component reliability twins, evaluate time-series drift evidence (0h $\to$ 24h $\to$ 96h $\to$ 168h), review multi-criteria risk decisions, inspect human disposition overrides, and verify cryptographic traceability without facing UI dead-ends, contradictory screens, or ungrounded claims.
 
 **Core Findings:**
 * **What Exists:** The repository already possesses a rich data foundation: 50,000-row production dataset, 50-lot disjoint split manifest (`split_manifest.json`), 100 wafers, 5 test equipments, canonical multi-layer evidence fixtures (`canonical_demo_data.json`), 10-stage Reliability Twin read model (`ReliabilityTwinManager`), and the 56-element Component Reliability Card.
@@ -199,7 +199,7 @@ We simulated an SIH judge evaluating PREDICTA-26 step-by-step:
 | **2** | Understand PREDICTA Solution | Multi-criteria explanation on home page and decision center | None. Architecture clearly visualized. | **EXISTS** |
 | **3** | Manufacturing & Fleet Context | `page-component` and `/api/dashboard/*` provide summary metrics | Navigation from Fleet Overview to specific lot/wafer cohorts requires manual tab clicking rather than a guided flow. | **PARTIAL** |
 | **4** | Select Component / Case | `page-decision` case selector (`NORMAL`, `LATENT_DEFECT`, `FALSE_ALARM`) | Case selector is situated inside Decision Center; jumping to it from Home could be more direct. | **EXISTS** |
-| **5** | Inspect Reliability Twin | `#component-reliability-card` on `page-decision` renders 10-stage lineage | Twin card is located below the Decision Center; seamless anchor linking is desirable. | **EXISTS** |
+| **5** | Inspect Reliability Twin | `#component-reliability-card` on `page-decision` renders 10-stage lineage | Twin card is located below the Decision Center; a direct link would shorten navigation. | **EXISTS** |
 | **6** | Inspect Time-Series Evidence | 0h, 24h, 96h, 168h checkpoints on `page-decision` and `page-drift` | Fully rendered with `168H_EVALUATION_HORIZON_NOT_FAILURE_TIME` disclaimer. | **EXISTS** |
 | **7** | Understand Governed Decision | 6-layer evidence breakdown explains why static limits escape while PAT/prognostics reject | Fully transparent. Zero black-box claims. | **EXISTS** |
 | **8** | Perform Human Action | 4 governed UI actions (`PASS`, `MONITOR`, `RETEST`, `REJECT`) with controlled reason codes | Append-only feedback recorded with zero mutation of original ML decision. | **EXISTS** |
@@ -365,7 +365,7 @@ The repository currently maintains **100% clean test coverage across 96+ tests**
 | **Lot-Level Aggregations** | | ✅ | ✅ | | `split_manifest.json` / CSV | Surface lot cohorts in fleet view |
 | **Wafer-Level Distribution** | | ✅ | ✅ | | Dataset CSV | Surface wafer-level defect counts |
 | **Guided Judge Journey Flow** | | ✅ | | | UI Navigation | Add step-by-step judge walkthrough buttons |
-| **Seamless Case $\to$ Twin $\to$ Card Flow**| ✅ | | | | `canonical_demo_data.json` | Smooth UI transition anchors |
+| **Case $\to$ Twin $\to$ Card Flow**| ✅ | | | | `canonical_demo_data.json` | Smooth UI transition anchors |
 | **Evidence Continuity (168h, SHA)** | ✅ | | | | Contract / Manifest | Preserve strict invariants |
 | **Live WebSockets / Streaming** | | | | ❌ | *Out of Scope* | **DO NOT BUILD** |
 | **Retraining / Model Tuning** | | | | ❌ | *Out of Scope* | **DO NOT BUILD** |

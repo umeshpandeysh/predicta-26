@@ -31,7 +31,7 @@ AUDIT-FIX-04 completes an adversarial security, reliability, and numerical audit
 | **S-03** | `NaN` / `Infinity` in Payload | HTTP 400 Bad Request | HTTP 400 Bad Request | Medium | **PASSED ✅** | `isFinite()` Numeric Guard |
 | **S-04** | Invalid Equipment ID | HTTP 400 Bad Request | HTTP 400 Bad Request | Medium | **PASSED ✅** | Whitelist Check (EQP-101..105) |
 | **S-05** | Extreme Physical Telemetry | HTTP 400 / Prob 1.0 | HTTP 400 / Prob 1.0 | Low | **PASSED ✅** | Physical Bounds Guard |
-| **S-06** | Supabase Outage / Offline | Seamless Local Fallback | Local Storage Fallback | Low | **PASSED ✅** | Hybrid Local Cache |
+| **S-06** | Supabase Outage / Offline | Local fallback | Local Storage Fallback | Low | **PASSED ✅** | Hybrid Local Cache |
 | **S-07** | Missing Metadata Artifact | Fail-fast Config Error | `CONFIGURATION_ERROR` | High | **PASSED ✅** | Fail-fast Validation |
 | **S-08** | Corrupted Model JSON | Startup Parse Failure | JSON SyntaxError | High | **PASSED ✅** | Fail-fast JSON Loader |
 | **S-09** | Hardcoded Secret Exposure | 0 Hardcoded Credentials | 0 Credentials Found | Critical | **PASSED ✅** | Environment Key Sourcing |

@@ -68,6 +68,16 @@ def compute_file_sha256(filepath: str) -> str:
     return hasher.hexdigest()
 
 
+def has_screening_measurements(telemetry):
+    if not isinstance(telemetry, dict):
+        return False
+    values = [telemetry[k] for k in DEFAULT_SPEC_LIMITS if telemetry.get(k) is not None]
+    try:
+        return bool(values) and all(not isinstance(v, bool) and np.isfinite(float(v)) for v in values)
+    except (ValueError, TypeError, OverflowError):
+        return False
+
+
 def evaluate_acceptance_at_hour(
     telemetry: Dict[str, Any],
     hour: int,
@@ -80,7 +90,7 @@ def evaluate_acceptance_at_hour(
     Returns:
         (is_acceptable: bool, reason: str)
     """
-    if telemetry is None:
+    if not has_screening_measurements(telemetry):
         return False, "MISSING_TELEMETRY"
 
     # 1. Ground truth health state check if available
@@ -91,10 +101,10 @@ def evaluate_acceptance_at_hour(
             return False, "HEALTH_STATE_FAILED"
         if health_str == "LATENT_DEFECT":
             # Latent defect only manifests after early hours (t >= 24h onset)
-            if hour >= 96 or (hour >= 24 and telemetry.get("tpd", 0) > 230.0):
+            if hour >= 96 or (hour >= 24 and float(telemetry.get("tpd") or 0) > 230.0):
                 return False, "LATENT_DEFECT_MANIFESTED"
             # At 24h, latent defects typically pass initial screening unless already triggered
-            if hour == 24 and telemetry.get("tpd", 0) <= 230.0:
+            if hour == 24 and float(telemetry.get("tpd") or 0) <= 230.0:
                 return True, "ACCEPTABLE_24H_LATENT_CANDIDATE"
 
     # 2. Direct failure_label check if available in dataset
@@ -151,47 +161,22 @@ def evaluate_component_state(
             "reason": str
         }
     """
-    # Verify 24h telemetry presence
-    if telemetry_24h is None or not isinstance(telemetry_24h, dict):
+    valid24 = has_screening_measurements(telemetry_24h)
+    valid168 = has_screening_measurements(telemetry_168h)
+    if not (valid24 and valid168):
+        def state(record, hour, valid):
+            if not valid:
+                return "INSUFFICIENT_HISTORY"
+            passed, _ = evaluate_acceptance_at_hour(record, hour, spec_limits, criteria_mode)
+            return "PASS" if passed else "FAIL"
+
         return {
-            "state_24h": "INSUFFICIENT_HISTORY",
-            "state_168h": "INSUFFICIENT_HISTORY" if telemetry_168h is None else ("PASS" if evaluate_acceptance_at_hour(telemetry_168h, 168, spec_limits, criteria_mode)[0] else "FAIL"),
+            "state_24h": state(telemetry_24h, 24, valid24),
+            "state_168h": state(telemetry_168h, 168, valid168),
             "latent_168h_failure": None,
             "trajectory_state": TrajectoryState.INSUFFICIENT_HISTORY.value,
-            "reason": "Missing 24h screening telemetry"
+            "reason": "Missing or non-finite checkpoint measurements"
         }
-
-    # Verify 168h telemetry presence
-    if telemetry_168h is None or not isinstance(telemetry_168h, dict):
-        is_pass_24, reason_24 = evaluate_acceptance_at_hour(telemetry_24h, 24, spec_limits, criteria_mode)
-        return {
-            "state_24h": "PASS" if is_pass_24 else "FAIL",
-            "state_168h": "INSUFFICIENT_HISTORY",
-            "latent_168h_failure": None,
-            "trajectory_state": TrajectoryState.INSUFFICIENT_HISTORY.value,
-            "reason": "Missing 168h longitudinal telemetry; ground truth unknown"
-        }
-
-    # Check finite numbers
-    for k in ["iddq", "ileak", "tpd"]:
-        v24 = telemetry_24h.get(k)
-        v168 = telemetry_168h.get(k)
-        if v24 is not None and not np.isfinite(float(v24)):
-            return {
-                "state_24h": "INSUFFICIENT_HISTORY",
-                "state_168h": "INSUFFICIENT_HISTORY",
-                "latent_168h_failure": None,
-                "trajectory_state": TrajectoryState.INSUFFICIENT_HISTORY.value,
-                "reason": f"Non-finite 24h reading for {k}: {v24}"
-            }
-        if v168 is not None and not np.isfinite(float(v168)):
-            return {
-                "state_24h": "PASS",
-                "state_168h": "INSUFFICIENT_HISTORY",
-                "latent_168h_failure": None,
-                "trajectory_state": TrajectoryState.INSUFFICIENT_HISTORY.value,
-                "reason": f"Non-finite 168h reading for {k}: {v168}"
-            }
 
     # Evaluate authoritative acceptance at 24h and 168h
     is_pass_24, reason_24 = evaluate_acceptance_at_hour(telemetry_24h, 24, spec_limits, criteria_mode)

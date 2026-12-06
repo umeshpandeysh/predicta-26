@@ -1,77 +1,69 @@
-import os
-import sys
-import yaml
+"""Generate the PS26170 trajectories and lot-disjoint partitions from the seeded simulator."""
 import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
+import yaml
 
-# Fix path to load src
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from src.evaluation.latent_trajectory import evaluate_acceptance_at_hour
 from src.physics.generator import generate_lot_components
-from src.preprocessing.schema import enforce_canonical_schema
-from src.preprocessing.validation import validate_dataset
-from src.preprocessing.normalization import lot_robust_standardization
+
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate AIPS Physics-informed Synthetic Dataset")
-    parser.add_argument("--config", type=str, default="configs/synthetic_burnin.yaml")
-    parser.add_argument("--outdir", type=str, default="data/synthetic")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, default=ROOT / "configs/synthetic_burnin.yaml")
+    parser.add_argument("--outdir", type=Path, default=ROOT / "data/synthetic/generated")
+    parser.add_argument("--version", choices=["v1", "v2"], default="v2")
+    parser.add_argument("--seed", type=int, help="Override the v2 simulator seed for an independent draw")
     args = parser.parse_args()
+    if args.seed is not None and (args.version != "v2" or not 0 <= args.seed < 2**32):
+        parser.error("--seed requires v2 and an integer from 0 through 4294967295")
+    manifest = json.loads((ROOT / "ml/data/split_manifest.json").read_text())
+    if args.version == "v1":
+        # The historical RNG state was not archived. Restore the versioned release
+        # bytes and explicitly distinguish that operation from seeded v2 generation.
+        source = ROOT / "data/synthetic"
+        if hashlib.sha256((source / "semiconductor_synthetic_full.csv").read_bytes()).hexdigest() != manifest["dataset_sha256"]:
+            raise ValueError("Locked historical input checksum mismatch")
+        args.outdir.mkdir(parents=True, exist_ok=True)
+        for path in sorted(source.glob("semiconductor_synthetic_*.csv")):
+            if path.parent == args.outdir.resolve():
+                continue
+            (args.outdir / path.name).write_bytes(path.read_bytes())
+        print("Restored the archived v1 files")
+        return
+    config = yaml.safe_load(args.config.read_text(encoding="utf-8-sig"))
+    if args.seed is not None:
+        config["random_seed"] = args.seed
+    np.random.seed(config["random_seed"])
+    lots = manifest["lots"]
+    data = pd.concat([generate_lot_components(f"LOT-SYN-{i+1:03d}", config["components_per_lot"], config["time_points"],
+                      config["stress_temperature_c"], config["stress_voltage_v"], config) for i in range(config["number_of_lots"])],
+                     ignore_index=True)
+    if set(data.lot_id) != set(sum(lots.values(), [])):
+        raise ValueError("The config must match the 50-lot split manifest")
+    data["manufacturer"] = "ISRO_MOCK"
+    data["source_dataset"] = "semiconductor_synthetic"
+    for name, places in [("iddq",3), ("ileak",3), ("tpd",2), ("vth",4)]:
+        data[name] = data[name].map(lambda x: f"{x:.{places}f}")
+    prefix = "semiconductor_synthetic_v2"
+    data["generation_version"] = "0.2"
+    data["failure_label"] = [int(not evaluate_acceptance_at_hour(
+        {**r, "tpd":float(r["tpd"])}, r["burn_in_hour"])[0]) for r in data.to_dict("records")]
+    args.outdir.mkdir(parents=True, exist_ok=True)
+    parts = {"full":data, **{("val" if k == "validation_tune" else k):data[data.lot_id.isin(ids)] for k,ids in lots.items()}}
+    for key, frame in parts.items():
+        output = frame.to_csv(index=False, lineterminator="\r\n").encode()
+        digest = hashlib.sha256(output).hexdigest()
+        (args.outdir / f"{prefix}_{key}.csv").write_bytes(output)
+        print(key, len(frame), digest)
 
-    # Ingest config
-    with open(args.config) as f:
-        configs = yaml.safe_load(f)
-
-    np.random.seed(configs.get("random_seed", 42))
-
-    num_lots = configs.get("number_of_lots", 50)
-    parts_per_lot = configs.get("components_per_lot", 100)
-    time_pts = configs.get("time_points", [0, 24, 96, 168])
-    temp = configs.get("stress_temperature_c", 125)
-    volt = configs.get("stress_voltage_v", 1.5)
-
-    print(f"Starting simulation of {num_lots} lots ({parts_per_lot} components each)...")
-
-    all_lots = []
-    for l_idx in range(num_lots):
-        lot_id = f"LOT-SYN-{l_idx+1:03d}"
-        lot_df = generate_lot_components(lot_id, parts_per_lot, time_pts, temp, volt, configs)
-        all_lots.append(lot_df)
-
-    combined_df = pd.concat(all_lots, ignore_index=True)
-
-    # Robust normalization & Schema check
-    normalized_df = lot_robust_standardization(combined_df)
-    canonical_df = enforce_canonical_schema(normalized_df)
-
-    # Run validation
-    val_report = validate_dataset(canonical_df)
-    print(f"Validation Status: {val_report['status']}")
-    if val_report['issues']:
-        print("Issues found:")
-        for iss in val_report['issues']:
-            print(f" - {iss}")
-
-    # Leakage-safe lot-based split
-    # Training (lots 1-35), Val (lots 36-42), Test (lots 43-50)
-    train_lots = [f"LOT-SYN-{i:03d}" for i in range(1, 36)]
-    val_lots = [f"LOT-SYN-{i:03d}" for i in range(36, 43)]
-    test_lots = [f"LOT-SYN-{i:03d}" for i in range(43, 51)]
-
-    train_df = canonical_df[canonical_df['lot_id'].isin(train_lots)]
-    val_df = canonical_df[canonical_df['lot_id'].isin(val_lots)]
-    test_df = canonical_df[canonical_df['lot_id'].isin(test_lots)]
-
-    # Write files
-    os.makedirs(args.outdir, exist_ok=True)
-
-    canonical_df.to_csv(os.path.join(args.outdir, "SEMICONDUCTOR_TELEMETRY_synthetic_full.csv"), index=False)
-    train_df.to_csv(os.path.join(args.outdir, "SEMICONDUCTOR_TELEMETRY_synthetic_train.csv"), index=False)
-    val_df.to_csv(os.path.join(args.outdir, "SEMICONDUCTOR_TELEMETRY_synthetic_val.csv"), index=False)
-    test_df.to_csv(os.path.join(args.outdir, "SEMICONDUCTOR_TELEMETRY_synthetic_test.csv"), index=False)
-
-    print(f"Datasets written to {args.outdir}/ successfully!")
-    print(f"Full rows: {len(canonical_df)}, Train: {len(train_df)}, Val: {len(val_df)}, Test: {len(test_df)}")
 
 if __name__ == "__main__":
     main()
