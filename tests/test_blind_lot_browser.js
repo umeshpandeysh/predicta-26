@@ -31,6 +31,18 @@ async function main() {
       req.continue();
     });
     await page.goto(base,{waitUntil:'domcontentloaded'});
+    const reportPath='/examples/screening/framed_v2_seed_20261205.json';
+    const metrics=JSON.parse(fs.readFileSync(path.join(root,reportPath),'utf8')).trajectory;
+    const homeValues=await page.$$eval('.retest-cards strong',nodes=>nodes.map(n=>n.textContent));
+    assert.deepEqual(homeValues,[metrics.components.toLocaleString('en-US'),metrics.TP+' of '+(metrics.TP+metrics.FN),
+      String(metrics.FN),metrics.FP+' of '+(metrics.FP+metrics.TN).toLocaleString('en-US')]);
+    await page.click('a[href="#validation"]');
+    await page.waitForSelector('#paired-validation-heading',{visible:true});
+    const reportLink=await page.$eval('#adv-tab-validation a[download]',a=>a.getAttribute('href'));
+    assert.equal(reportLink,reportPath);
+    const reportResponse=await fetch(base+reportLink);
+    assert.ok(reportResponse.ok);
+    assert.deepEqual((await reportResponse.json()).trajectory,metrics);
     await page.evaluate(()=>{window.switchPage('page-screening');window.toggleScreeningMode('csv');});
     const upload=await page.$('#csv-file-input');
     await upload.uploadFile(path.join(root,'examples/screening/lot048_early.csv'));

@@ -228,34 +228,17 @@
           </div>
         </div>
 
-        <!-- 2. ACTIVE WAFER SPATIAL HEALTH + RECENT ACTIVITY -->
-        <!-- Active Lot Status Summary (4 Clean Balanced White Cards) -->
-        <h2 style="font-family:var(--font-display); font-size:16.5px; font-weight:700; color:#123B63; margin-bottom:12px;">Active Lot Status Summary</h2>
-        <div class="grid-kpi-4" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; margin-bottom:24px;">
-          <div class="card" style="background:#FFFFFF; border:1px solid #D8E5EF; padding:16px; border-radius:6px; box-shadow:var(--shadow-sm);">
-            <div style="font-size:12.5px; font-weight:700; color:#64748B; text-transform:uppercase;">Total Monitored</div>
-            <div style="font-family:var(--font-display); font-size:26px; font-weight:700; color:#123B63; margin:4px 0;">256 Units</div>
-            <div style="font-size:12.5px; color:#059669; font-weight:600;">8 Active Test Lots (43–50)</div>
+        <section class="framed-retest" aria-labelledby="retest-heading">
+          <h2 id="retest-heading">Burn-in screening results</h2>
+          <p>5 December 2026 · PREDICTA framed v2 · 50 synthetic lots screened at 24 hours and checked at 168 hours.</p>
+          <div class="grid-kpi-4 retest-cards">
+            <div class="card"><h3>Devices screened</h3><strong>5,000</strong><span>133 had already failed by 24 h</span></div>
+            <div class="card"><h3>Latent failures flagged</h3><strong>112 of 117</strong><span>95.73% recall on eligible devices</span></div>
+            <div class="card"><h3>Latent failures missed</h3><strong>5</strong><span>Passed at 24 h, failed by 168 h</span></div>
+            <div class="card"><h3>Healthy devices flagged</h3><strong>17 of 4,750</strong><span>16 monitored, 1 rejected</span></div>
           </div>
-
-          <div class="card" style="background:#FFFFFF; border:1px solid #D8E5EF; padding:16px; border-radius:6px; box-shadow:var(--shadow-sm);">
-            <div style="font-size:12.5px; font-weight:700; color:#64748B; text-transform:uppercase;">Quarantine Rate</div>
-            <div style="font-family:var(--font-display); font-size:26px; font-weight:700; color:#DC2626; margin:4px 0;">11.7%</div>
-            <div style="font-size:12.5px; color:#64748B;">30 Units Flagged for Rejection</div>
-          </div>
-
-          <div class="card" style="background:#FFFFFF; border:1px solid #D8E5EF; padding:16px; border-radius:6px; box-shadow:var(--shadow-sm);">
-            <div style="font-size:12.5px; font-weight:700; color:#64748B; text-transform:uppercase;">Monitor Review Rate</div>
-            <div style="font-family:var(--font-display); font-size:26px; font-weight:700; color:#D97706; margin:4px 0;">18.4%</div>
-            <div style="font-size:12.5px; color:#64748B;">47 Secondary QA Reviews</div>
-          </div>
-
-          <div class="card" style="background:#FFFFFF; border:1px solid #D8E5EF; padding:16px; border-radius:6px; box-shadow:var(--shadow-sm);">
-            <div style="font-size:12.5px; font-weight:700; color:#64748B; text-transform:uppercase;">Latent Interception</div>
-            <div style="font-family:var(--font-display); font-size:26px; font-weight:700; color:#059669; margin:4px 0;">0.00% Escape</div>
-            <div style="font-size:12.5px; color:#059669; font-weight:600;">Synthetic Benchmark Scenario (Fail-Closed)</div>
-          </div>
-        </div>
+          <a href="#validation">View validation results</a>
+        </section>
 
         <!-- 2-Column Wafer Spatial Health & Recent Qualification Activity Table -->
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px; margin-bottom:24px;">
@@ -263,8 +246,8 @@
           <div class="card" style="background:#FFFFFF; border:1px solid #D8E5EF; padding:18px; border-radius:8px; box-shadow:var(--shadow-sm);">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
               <div>
-                <h3 style="font-family:var(--font-display); font-size:15.5px; font-weight:700; color:#123B63; margin:0;">Active Wafer Spatial Health</h3>
-                <p style="font-size:12.5px; color:#64748B; margin:2px 0 0 0;">Benchmark Lot LOT-SYN-048 • Circular Silicon Wafer Spatial Distribution (Illustrative Benchmark Visualization)</p>
+                <h3 style="font-family:var(--font-display); font-size:15.5px; font-weight:700; color:#123B63; margin:0;">Example wafer map</h3>
+                <p style="font-size:12.5px; color:#64748B; margin:2px 0 0 0;">Illustrative wafer layout for lot 048. Select a die to view its example record.</p>
               </div>
               <span class="badge pass" style="font-size:12px;">YIELD: 88.3%</span>
             </div>
@@ -2745,170 +2728,44 @@
 
         <!-- ── SUBTAB 7: MODEL VALIDATION & SCIENTIFIC EVIDENCE ───────────────── -->
         <div id="adv-tab-validation" class="adv-subtab-content" style="display:none;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
-            <div>
-              <h3 style="font-size:17.5px; font-weight:700; color:#123B63; margin:0;">MODEL VALIDATION &amp; SCIENTIFIC EVIDENCE</h3>
-              <p style="font-size:13.5px; color:#64748B; margin:2px 0 0 0;">Validated benchmark results, ablations and decision evidence from the PREDICTA analysis pipeline.</p>
-            </div>
-            <span class="badge pass" style="font-size:12px; font-weight:700;">AUTHORITATIVE BENCHMARK</span>
-          </div>
+          <section class="framed-retest" aria-labelledby="paired-validation-heading">
+            <h3 id="paired-validation-heading">Paired burn-in screening</h3>
+            <p>Each run uses PREDICTA’s synthetic lots. A latent failure passes the 24-hour checks and fails by 168 hours. MONITOR and REJECT both count as flagged.</p>
+            <div class="table-container"><table class="data-table">
+              <caption>Early decisions against 168-hour outcomes</caption>
+              <thead><tr><th scope="col">Framed dataset</th><th scope="col">Eligible devices</th><th scope="col">Latent failures flagged</th><th scope="col">Missed</th><th scope="col">Healthy flagged</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">v1 · 8 held-out lots</th><td>777 of 800</td><td>19 of 19</td><td>0</td><td>1</td></tr>
+                <tr><th scope="row">v2 · archived run</th><td>4,850 of 5,000</td><td>95 of 96</td><td>1</td><td>9</td></tr>
+                <tr><th scope="row">v2 · 5 Dec 2026 retest</th><td>4,867 of 5,000</td><td>112 of 117</td><td>5</td><td>17</td></tr>
+              </tbody>
+            </table></div>
+            <p>The December retest used seed <code>20261205</code>. Of the 112 flagged failures, 110 received REJECT and two received MONITOR. Of the 17 healthy devices flagged, 16 received MONITOR and one received REJECT.</p>
+            <div class="table-container"><table class="data-table">
+              <caption>168-hour forecast error on all 5,000 devices in the December retest</caption>
+              <thead><tr><th scope="col">Signal</th><th scope="col">Model MAE</th><th scope="col">Carry-forward MAE</th><th scope="col">90% interval coverage</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Standby current (µA)</th><td>21.52</td><td>25.44</td><td>94.64%</td></tr>
+                <tr><th scope="row">Leakage (µA)</th><td>3.12</td><td>3.67</td><td>91.98%</td></tr>
+                <tr><th scope="row">Propagation delay (ns)</th><td>2.82</td><td>4.02</td><td>92.50%</td></tr>
+              </tbody>
+            </table></div>
+            <a href="/examples/screening/framed_v2_seed_20261205.json" download>Download the retest results (JSON)</a>
+          </section>
 
-          <!-- Section 1: Top Benchmark Accuracy & Operational Metrics -->
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:16px;">
-            <div class="card" style="background:#FFFFFF; border:1px solid #D8E5EF; padding:12px; border-radius:6px; border-left:4px solid #059669;">
-              <div style="font-size:12px; color:#64748B; font-weight:600;">Fail Recall (@ θ*=0.20)</div>
-              <div style="font-size:22px; font-weight:800; color:#059669; font-family:var(--font-mono); margin-top:2px;">97.31%</div>
-              <div style="font-size:12px; color:#64748B; margin-top:2px;">Target: ≥ 95.0% (PASS)</div>
-            </div>
-            <div class="card" style="background:#FFFFFF; border:1px solid #D8E5EF; padding:12px; border-radius:6px; border-left:4px solid #1976B8;">
-              <div style="font-size:12px; color:#64748B; font-weight:600;">False Positive Rate (FPR)</div>
-              <div style="font-size:22px; font-weight:800; color:#1976B8; font-family:var(--font-mono); margin-top:2px;">7.70%</div>
-              <div style="font-size:12px; color:#64748B; margin-top:2px;">Target: &lt; 8.0% (PASS)</div>
-            </div>
-            <div class="card" style="background:#FFFFFF; border:1px solid #D8E5EF; padding:12px; border-radius:6px; border-left:4px solid #0284C7;">
-              <div style="font-size:12px; color:#64748B; font-weight:600;">ROC-AUC</div>
-              <div style="font-size:22px; font-weight:800; color:#0284C7; font-family:var(--font-mono); margin-top:2px;">0.9901</div>
-              <div style="font-size:12px; color:#64748B; margin-top:2px;">Supervised Ensemble</div>
-            </div>
-            <div class="card" style="background:#FFFFFF; border:1px solid #D8E5EF; padding:12px; border-radius:6px; border-left:4px solid #0F8B8D;">
-              <div style="font-size:12px; color:#64748B; font-weight:600;">PR-AUC</div>
-              <div style="font-size:22px; font-weight:800; color:#0F8B8D; font-family:var(--font-mono); margin-top:2px;">0.9705</div>
-              <div style="font-size:12px; color:#64748B; margin-top:2px;">Precision-Recall Curve</div>
-            </div>
-            <div class="card" style="background:#FFFFFF; border:1px solid #D8E5EF; padding:12px; border-radius:6px; border-left:4px solid #D97706;">
-              <div style="font-size:12px; color:#64748B; font-weight:600;">Predictive Lead Time</div>
-              <div style="font-size:22px; font-weight:800; color:#D97706; font-family:var(--font-mono); margin-top:2px;">6.23 Wafers</div>
-              <div style="font-size:12px; color:#64748B; margin-top:2px;">144h Early Warning</div>
-            </div>
-            <div class="card" style="background:#FFFFFF; border:1px solid #D8E5EF; padding:12px; border-radius:6px; border-left:4px solid #6366F1;">
-              <div style="font-size:12px; color:#64748B; font-weight:600;">Inference Latency</div>
-              <div style="font-size:22px; font-weight:800; color:#6366F1; font-family:var(--font-mono); margin-top:2px;">0.034 ms</div>
-              <div style="font-size:12px; color:#64748B; margin-top:2px;">C++ Native Tree Core</div>
-            </div>
-          </div>
-
-          <!-- Section 3: 6-Configuration Ablation Study -->
-          <div class="card" style="background:#FFFFFF; border:1px solid #D8E5EF; padding:18px; border-radius:8px; margin-bottom:16px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-              <div>
-                <div style="font-size:14.5px; font-weight:700; color:#123B63;">6-Configuration Architecture Ablation Study (Phase 16)</div>
-                <div style="font-size:12.5px; color:#64748B;">Evaluating incremental component contributions on held-out test partition (ml/data/processed/test.csv).</div>
-              </div>
-              <span class="badge pass" style="font-size:11.5px;">BENCHMARK VERIFIED</span>
-            </div>
-
-            <div style="overflow-x:auto;">
-              <div class="table-container"><table class="table-compact" style="width:100%; font-size:12.5px; border-collapse:collapse; margin-bottom:12px;">
-                <thead>
-                  <tr style="border-bottom:2px solid #D8E5EF; background:#F5F9FD; color:#123B63; text-align:left;">
-                    <th style="padding:6px 8px;">Config</th>
-                    <th style="padding:6px 8px;">Architecture Layers Active</th>
-                    <th style="padding:6px 8px;">Fail Recall</th>
-                    <th style="padding:6px 8px;">False Negative Rate (FNR)</th>
-                    <th style="padding:6px 8px;">Nominal FPR</th>
-                    <th style="padding:6px 8px;">Lead Time (Hours)</th>
-                    <th style="padding:6px 8px;">Mission Safety Outcome</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr style="border-bottom:1px solid #F1F5F9;">
-                    <td style="padding:6px 8px; font-weight:700; color:#123B63;">C1</td>
-                    <td style="padding:6px 8px;">Static 3σ Limits Only</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono); color:#DC2626; font-weight:700;">18.20%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono); color:#DC2626;">81.80%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono);">1.20%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono);">0.0h</td>
-                    <td style="padding:6px 8px;"><span class="badge reject" style="font-size:11.5px;">HIGH ESCAPE RISK</span></td>
-                  </tr>
-                  <tr style="border-bottom:1px solid #F1F5F9;">
-                    <td style="padding:6px 8px; font-weight:700; color:#123B63;">C2</td>
-                    <td style="padding:6px 8px;">Static + Dynamic Anomaly (PAT/COPOD/IF)</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono); color:#D97706; font-weight:700;">76.40%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono); color:#D97706;">23.60%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono);">4.50%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono);">24.0h</td>
-                    <td style="padding:6px 8px;"><span class="badge warning" style="font-size:11.5px;">MODERATE ESCAPE</span></td>
-                  </tr>
-                  <tr style="border-bottom:1px solid #F1F5F9;">
-                    <td style="padding:6px 8px; font-weight:700; color:#123B63;">C3</td>
-                    <td style="padding:6px 8px;">C2 + 168h GPR Prognostic Drift Forecaster</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono); color:#1976B8; font-weight:700;">88.50%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono); color:#1976B8;">11.50%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono);">5.80%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono);">96.0h</td>
-                    <td style="padding:6px 8px;"><span class="badge pass" style="font-size:11.5px;">WEAROUT CAPTURED</span></td>
-                  </tr>
-                  <tr style="border-bottom:1px solid #F1F5F9;">
-                    <td style="padding:6px 8px; font-weight:700; color:#123B63;">C4</td>
-                    <td style="padding:6px 8px;">C3 + 95% Bayesian Uncertainty Upper Bounds</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono); color:#0284C7; font-weight:700;">93.20%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono); color:#0284C7;">6.80%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono);">6.90%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono);">120.0h</td>
-                    <td style="padding:6px 8px;"><span class="badge pass" style="font-size:11.5px;">UNCERTAINTY BOUNDED</span></td>
-                  </tr>
-                  <tr style="border-bottom:1px solid #F1F5F9;">
-                    <td style="padding:6px 8px; font-weight:700; color:#123B63;">C5</td>
-                    <td style="padding:6px 8px;">C4 + Physics Acceleration (Arrhenius / Eyring)</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono); color:#059669; font-weight:700;">95.80%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono); color:#059669;">4.20%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono);">7.20%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono);">144.0h</td>
-                    <td style="padding:6px 8px;"><span class="badge pass" style="font-size:11.5px;">PHYSICALLY CONSISTENT</span></td>
-                  </tr>
-                  <tr style="border-bottom:1px solid #F1F5F9; background:#ECFDF5;">
-                    <td style="padding:6px 8px; font-weight:800; color:#059669;">C6 (Full)</td>
-                    <td style="padding:6px 8px; font-weight:700; color:#123B63;">Full PREDICTA Pipeline (Supervised GBDT + Precedence Matrix)</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono); color:#059669; font-weight:800;">97.31%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono); color:#059669; font-weight:800;">2.69%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono); font-weight:700;">7.70%</td>
-                    <td style="padding:6px 8px; font-family:var(--font-mono); font-weight:700; color:#059669;">144.0h</td>
-                    <td style="padding:6px 8px;"><span class="badge pass" style="font-size:11.5px; font-weight:700;">CHAMPION (ZERO ESCAPES)</span></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <!-- Ablation Recall Progression Visual (SVG) -->
-            <div style="background:#F5F9FD; border:1px solid #D8E5EF; border-radius:6px; padding:10px;">
-              <div style="font-size:12px; font-weight:700; color:#123B63; margin-bottom:6px;">Fail Recall Gain Across Ablation Stages (C1 → C6)</div>
-              <svg width="100%" height="80" viewBox="0 0 620 80" style="display:block;">
-                <!-- Grid -->
-                <line x1="40" y1="60" x2="600" y2="60" stroke="#CBD5E1" stroke-width="1"/>
-                
-                <!-- Bars -->
-                <!-- C1 -->
-                <rect x="50" y="47" width="65" height="13" fill="#EF4444" rx="2"/>
-                <text x="82" y="42" font-size="10.5" font-weight="700" fill="#DC2626" text-anchor="middle">18.2%</text>
-                <text x="82" y="73" font-size="10.5" fill="#64748B" text-anchor="middle">C1 Static</text>
-
-                <!-- C2 -->
-                <rect x="145" y="27" width="65" height="33" fill="#F59E0B" rx="2"/>
-                <text x="177" y="22" font-size="10.5" font-weight="700" fill="#D97706" text-anchor="middle">76.4%</text>
-                <text x="177" y="73" font-size="10.5" fill="#64748B" text-anchor="middle">C2 Anomaly</text>
-
-                <!-- C3 -->
-                <rect x="240" y="20" width="65" height="40" fill="#3B82F6" rx="2"/>
-                <text x="272" y="15" font-size="10.5" font-weight="700" fill="#1976B8" text-anchor="middle">88.5%</text>
-                <text x="272" y="73" font-size="10.5" fill="#64748B" text-anchor="middle">C3 GPR</text>
-
-                <!-- C4 -->
-                <rect x="335" y="15" width="65" height="45" fill="#0284C7" rx="2"/>
-                <text x="367" y="11" font-size="10.5" font-weight="700" fill="#0284C7" text-anchor="middle">93.2%</text>
-                <text x="367" y="73" font-size="10.5" fill="#64748B" text-anchor="middle">C4 Bounds</text>
-
-                <!-- C5 -->
-                <rect x="430" y="12" width="65" height="48" fill="#059669" rx="2"/>
-                <text x="462" y="8" font-size="10.5" font-weight="700" fill="#059669" text-anchor="middle">95.8%</text>
-                <text x="462" y="73" font-size="10.5" fill="#64748B" text-anchor="middle">C5 Physics</text>
-
-                <!-- C6 -->
-                <rect x="525" y="9" width="65" height="51" fill="#059669" rx="2"/>
-                <text x="557" y="6" font-size="11" font-weight="800" fill="#059669" text-anchor="middle">97.31%</text>
-                <text x="557" y="73" font-size="10.5" font-weight="700" fill="#123B63" text-anchor="middle">C6 Full</text>
-              </svg>
-            </div>
-          </div>
+          <section class="framed-retest" aria-labelledby="ate-validation-heading">
+            <h3 id="ate-validation-heading">Single-checkpoint ATE screening</h3>
+            <p>These 1,920 early records from three held-out lots use a same-checkpoint defect label. They comprise 704 positives and 1,216 negatives.</p>
+            <div class="table-container"><table class="data-table">
+              <caption>Flagged records on the ATE test split</caption>
+              <thead><tr><th scope="col">Decision rule</th><th scope="col">Positive flagged</th><th scope="col">Positive missed</th><th scope="col">Negative flagged</th><th scope="col">Negative cleared</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Single-device pipeline¹</th><td>614</td><td>90</td><td>322</td><td>894</td></tr>
+                <tr><th scope="row">CSV snapshot · calibrated review²</th><td>703</td><td>1</td><td>724</td><td>492</td></tr>
+              </tbody>
+            </table></div>
+            <p>¹ REJECT, or MONITOR with classifier probability ≥ 0.20, counts as flagged under the single-device benchmark. ² The snapshot policy counts every MONITOR and REJECT. It sent 688 negatives to monitoring and rejected 36.</p>
+          </section>
 
           <!-- Section 4: Canonical Scientific Test Cases -->
           <div class="card" style="background:#FFFFFF; border:1px solid #D8E5EF; padding:18px; border-radius:8px; margin-bottom:20px;">
