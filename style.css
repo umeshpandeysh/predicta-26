@@ -2596,3 +2596,17 @@ input[type="range"]::-moz-range-thumb:hover {
     transform: none !important;
   }
 }
+
+/* Published results from the framed and ATE evaluation splits. */
+.framed-retest { margin: 0 0 24px; }
+.framed-retest h2, .framed-retest h3 { color: var(--text-primary); margin: 0 0 6px; }
+.framed-retest h2 { font-size: 1.15rem; }
+.framed-retest > p { color: var(--text-secondary); margin: 6px 0 12px; }
+.framed-retest .retest-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 12px; margin: 12px 0; }
+.retest-cards .card { padding: 14px; }
+.retest-cards h3 { font-size: .85rem; }
+.retest-cards strong { display: block; font-size: 1.5rem; color: var(--text-primary); }
+.retest-cards span { color: var(--text-secondary); font-size: .82rem; }
+.framed-retest .table-container { overflow-x: auto; margin-bottom: 12px; }
+.framed-retest caption { text-align: left; font-weight: 600; padding: 6px 0; }
+.framed-retest th[scope="row"] { text-align: left; }

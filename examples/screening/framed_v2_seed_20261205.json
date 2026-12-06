@@ -1,0 +1,59 @@
+{
+  "dataset_sha256": "d76760ce014ba43a324d98abc8523441acd3430fdd850f656cb2a305ffe96e39",
+  "trajectory": {
+    "forecast_comparison": {
+      "iddq": {
+        "persistence": 25.436930000000004,
+        "linear_extrapolation": 186.42597880000008,
+        "ridge": 21.520824448104577,
+        "covered": 0.9464,
+        "width": 103.55686542317494
+      },
+      "ileak": {
+        "persistence": 3.6745719999999977,
+        "linear_extrapolation": 25.834776400000028,
+        "ridge": 3.1173607269263117,
+        "covered": 0.9198,
+        "width": 13.9442689155678
+      },
+      "tpd": {
+        "persistence": 4.023788000000007,
+        "linear_extrapolation": 41.17821600000009,
+        "ridge": 2.8289387905023706,
+        "covered": 0.925,
+        "width": 12.689009986590378
+      }
+    },
+    "components": 5000,
+    "already_failed_24h": 133,
+    "flagged_means": "MONITOR or REJECT",
+    "TP": 112,
+    "FP": 17,
+    "TN": 4733,
+    "FN": 5,
+    "mae": {
+      "iddq": 21.518993987819602,
+      "ileak": 3.119225569763484,
+      "tpd": 2.8211942990861596
+    }
+  },
+  "trajectory_dispositions": {
+    "PASS": 4738,
+    "REJECT": 244,
+    "MONITOR": 18
+  },
+  "eligible_dispositions": {
+    "healthy": {
+      "PASS": 4733,
+      "MONITOR": 16,
+      "REJECT": 1,
+      "DEFER": 0
+    },
+    "defective": {
+      "PASS": 5,
+      "MONITOR": 2,
+      "REJECT": 110,
+      "DEFER": 0
+    }
+  }
+}
